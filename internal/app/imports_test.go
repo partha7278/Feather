@@ -59,13 +59,12 @@ func TestAnUploadDryRunRecordsItsCountsAndCleansUp(t *testing.T) {
 	if imp.BytesRead != imp.BytesExpected || imp.BytesExpected == 0 {
 		t.Errorf("read %d of %d bytes", imp.BytesRead, imp.BytesExpected)
 	}
+	// The upload is removed and the slot released after the row is closed;
+	// Drain is how a caller waits for that.
+	a.Drain(context.Background())
 	if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
 		t.Error("the upload was not removed after the import")
 	}
-
-	// The slot is released after the row is closed; Drain is how a caller
-	// waits for that.
-	a.Drain(context.Background())
 	if a.ImportRunning() {
 		t.Error("the import slot was not released")
 	}
