@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/unifers/feather/internal/config"
 	"github.com/unifers/feather/internal/pgsrc"
 	"github.com/unifers/feather/internal/store"
@@ -503,6 +505,55 @@ func (s *Server) handleConfigRun(w http.ResponseWriter, r *http.Request) {
 		s.setFlash(w, "ok", "Run of %q started. Watch its progress under Runs.", record.Config.Name)
 	}
 	http.Redirect(w, r, "/runs", http.StatusSeeOther)
+}
+
+// handleConfigStop stops the config's in-flight run. Only a run owned by this
+// process can be stopped; one running on another host shows as running (its
+// lease is visible) but has no handle here.
+func (s *Server) handleConfigStop(w http.ResponseWriter, r *http.Request) {
+	record, err := s.app.Store.JobByID(r.Context(), r.PathValue("id"))
+	if err != nil {
+		s.notFoundOrError(w, r, err)
+		return
+	}
+	name := record.Config.Name
+	if !s.app.Runner.Stop(name) {
+		s.setFlash(w, "info", "%s has no run in progress on this server to stop.", name)
+		s.redirectBack(w, r, "/configs")
+		return
+	}
+	s.stopped(r, name)
+	s.setFlash(w, "ok", "Stopping %s. Batches already archived stay recorded; the batch in progress is abandoned without deleting anything.", name)
+	s.redirectBack(w, r, "/configs")
+}
+
+// handleRunStop stops one run by ID, so a page left open on an old run cannot
+// stop a newer run of the same config.
+func (s *Server) handleRunStop(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		s.notFound(w, r)
+		return
+	}
+	run, err := s.app.Store.Run(r.Context(), id)
+	if err != nil {
+		s.notFound(w, r)
+		return
+	}
+	back := "/runs/" + id.String()
+	if !s.app.Runner.StopRun(id) {
+		s.setFlash(w, "info", "This run is not in progress on this server, so there is nothing here to stop.")
+		http.Redirect(w, r, back, http.StatusSeeOther)
+		return
+	}
+	s.stopped(r, run.ConfigName)
+	s.setFlash(w, "ok", "Stopping this run. Batches already archived stay recorded; the batch in progress is abandoned without deleting anything.")
+	http.Redirect(w, r, back, http.StatusSeeOther)
+}
+
+func (s *Server) stopped(r *http.Request, name string) {
+	s.log.Warn("run stopped from the control panel", "config", name, "user", currentUserEmail(r), "ip", s.clientIP(r))
+	s.audit(r, store.AuditRunStopped, "config", name, "stop requested")
 }
 
 // handleConfigPreview counts what the filter matches right now, which is the

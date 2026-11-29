@@ -61,6 +61,7 @@ type Run struct {
 	BytesRaw        int64
 	BytesCompressed int64
 	BatchCount      int
+	Phase           RunPhase
 	Error           string
 }
 
@@ -143,8 +144,21 @@ type RunSummary struct {
 	DocsDeleted  int64
 	BytesStored  int64
 	Batches      int
+	Phase        RunPhase
 	Error        string
 }
+
+// RunPhase is the stage a run is in, or the last stage it reached.
+type RunPhase string
+
+const (
+	PhaseCounting RunPhase = "counting"
+	PhaseFetching RunPhase = "fetching"
+	// Uploading covers verification too: destinations upload in parallel and
+	// each verifies its copy as soon as its own upload finishes.
+	PhaseUploading RunPhase = "uploading"
+	PhaseDeleting  RunPhase = "deleting"
+)
 
 // Progress is how far through its matched documents this run has archived, as a
 // percentage. It reports 0 when the total is unknown — a run from before the
@@ -157,6 +171,9 @@ func (r RunSummary) Progress() int {
 	pct := int(r.DocsArchived * 100 / r.DocsMatched)
 	return min(pct, 100)
 }
+
+// CurrentBatch is the number of the batch an in-flight run is working on.
+func (r RunSummary) CurrentBatch() int { return r.Batches + 1 }
 
 // Duration is how long a run took, or how long it has been going.
 func (r RunSummary) Duration() time.Duration {

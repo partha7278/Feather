@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/joho/godotenv"
@@ -59,6 +60,27 @@ func LoadLegacyEnv(path string) (*Legacy, error) {
 			Prefix:          strings.TrimPrefix(values[prefix+"PREFIX"], "/"),
 			// Oracle's S3 compatibility layer is path-style only.
 			ForcePathStyle: provider == ProviderOCI || strings.EqualFold(values[prefix+"FORCE_PATH_STYLE"], "true"),
+
+			DriveFolderID:      strings.TrimSpace(values[prefix+"DRIVE_FOLDER_ID"]),
+			DriveID:            strings.TrimSpace(values[prefix+"DRIVE_ID"]),
+			DriveSubject:       strings.TrimSpace(values[prefix+"DRIVE_SUBJECT"]),
+			ServiceAccountJSON: strings.TrimSpace(values[prefix+"SERVICE_ACCOUNT_JSON"]),
+			OAuthClientID:      strings.TrimSpace(values[prefix+"OAUTH_CLIENT_ID"]),
+			OAuthClientSecret:  values[prefix+"OAUTH_CLIENT_SECRET"],
+			OAuthRefreshToken:  values[prefix+"OAUTH_REFRESH_TOKEN"],
+		}
+		// A service account key is a multi-line JSON file, which sits badly in
+		// an env file, so it may be named by path instead — relative to the
+		// env file, like the rest of the old layout.
+		if keyFile := strings.TrimSpace(values[prefix+"SERVICE_ACCOUNT_FILE"]); keyFile != "" && dest.ServiceAccountJSON == "" {
+			if !filepath.IsAbs(keyFile) {
+				keyFile = filepath.Join(filepath.Dir(path), keyFile)
+			}
+			key, err := os.ReadFile(keyFile)
+			if err != nil {
+				return nil, fmt.Errorf("destination %q in %s: reading the service account key: %w", alias, path, err)
+			}
+			dest.ServiceAccountJSON = strings.TrimSpace(string(key))
 		}
 		if err := ValidateDestination(dest); err != nil {
 			return nil, fmt.Errorf("destination %q in %s: %w", alias, path, err)

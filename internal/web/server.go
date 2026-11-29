@@ -174,14 +174,18 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /configs/{id}/enabled", s.guard(s.handleConfigEnabled))
 	mux.HandleFunc("POST /configs/{id}/deletion", s.guard(s.handleConfigDeletion))
 	mux.HandleFunc("POST /configs/{id}/run", s.guard(s.handleConfigRun))
+	mux.HandleFunc("POST /configs/{id}/stop", s.guard(s.handleConfigStop))
 	mux.HandleFunc("POST /configs/{id}/preview", s.guard(s.handleConfigPreview))
 	mux.HandleFunc("POST /configs/{id}/delete", s.guard(s.handleConfigDelete))
 
 	mux.HandleFunc("GET /backups", s.guard(s.handleBackups))
 	mux.HandleFunc("GET /backups/{id}/download", s.guard(s.handleArtifactDownload))
+	mux.HandleFunc("GET /backups/{id}/rename", s.guard(s.handleArtifactRenameForm))
+	mux.HandleFunc("POST /backups/{id}/rename", s.guard(s.handleArtifactRename))
 	mux.HandleFunc("GET /runs", s.guard(s.handleRuns))
 	mux.HandleFunc("GET /audit", s.guard(s.handleAudit))
 	mux.HandleFunc("GET /runs/{id}", s.guard(s.handleRunDetail))
+	mux.HandleFunc("POST /runs/{id}/stop", s.guard(s.handleRunStop))
 
 	mux.HandleFunc("GET /imports", s.guard(s.handleImportList))
 	mux.HandleFunc("GET /imports/new", s.guard(s.handleImportForm))

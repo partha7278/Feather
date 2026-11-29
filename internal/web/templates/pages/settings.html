@@ -6,21 +6,32 @@
   </div>
 </div>
 
-<div class="grid two">
-  <div class="card">
-    <h2>This instance</h2>
-    <form method="post" action="/settings">
-      <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <div class="field">
+<form method="post" action="/settings" class="card flush settings-section">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <section class="form-section">
+    <header class="section-head">
+      <h2>General</h2>
+      <p class="hint">How this Feather names itself and how much it runs at once.</p>
+    </header>
+    <div class="section-body">
+      <div class="field field-name">
         <label for="instanceName">Instance name</label>
         <input type="text" id="instanceName" name="instanceName" value="{{.Data.InstanceName}}" placeholder="Optional — e.g. production" aria-describedby="instanceName-hint">
         <p class="hint" id="instanceName-hint">Shown in logs. Useful when more than one Feather is running.</p>
       </div>
       <div class="field">
         <label for="maxConcurrent">Concurrent jobs</label>
-        <input type="number" id="maxConcurrent" name="maxConcurrent" value="{{.Data.MaxConcurrent}}" min="1" max="16" aria-describedby="maxConcurrent-hint">
+        <input class="field-narrow" type="number" id="maxConcurrent" name="maxConcurrent" value="{{.Data.MaxConcurrent}}" min="1" max="16" aria-describedby="maxConcurrent-hint">
         <p class="hint" id="maxConcurrent-hint">How many retention jobs may archive at the same time. Takes effect at the next restart.</p>
       </div>
+    </div>
+  </section>
+  <section class="form-section">
+    <header class="section-head">
+      <h2>Notifications</h2>
+      <p class="hint">Where Feather reports a run that needs attention.</p>
+    </header>
+    <div class="section-body">
       <div class="field">
         <label for="webhookURL">Notification webhook</label>
         <input type="url" id="webhookURL" name="webhookURL" value="{{.Data.WebhookURL}}"
@@ -38,67 +49,64 @@
         </label>
         <p class="hint" id="notifyOnSuccess-hint">Off by default. Turn it on if you would rather have a heartbeat than silence.</p>
       </div>
-      <button class="btn primary" type="submit">Save</button>
-    </form>
-  </div>
-
-  <div class="card settings-storage">
-    <h2>Storage</h2>
-    <p class="hint">Everything Feather knows lives in one SQLite file. Back it up together with the master key.</p>
-    <dl class="kv settings-paths">
-      <dt>Database</dt><dd class="mono small break">{{.Data.DatabasePath}}</dd>
-      <dt>Spool directory</dt><dd class="mono small break">{{.Data.SpoolDir}}</dd>
-      <dt>Master key</dt>
-      <dd class="mono small break">
-        {{if .Data.MasterKeyEnv}}FEATHER_MASTER_KEY (environment){{else}}{{.Data.MasterKeyPath}}{{end}}
-      </dd>
-      <dt>Host</dt><dd class="mono small">{{.Data.Host}}</dd>
-    </dl>
-    <div class="notice">
-      <strong>Keep the master key with your backups</strong>
-      MongoDB connection strings and cloud secrets are encrypted with it. Without the key, a copy of the database cannot be used.
     </div>
-    <form method="post" action="/settings/master-key" autocomplete="off" class="divided settings-master">
-      <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <div class="field">
-        <label for="masterKeyPassword">Your password</label>
-        <input type="password" id="masterKeyPassword" name="password" required autocomplete="current-password"
-               aria-describedby="masterKeyHint">
-        <p class="hint" id="masterKeyHint">
-          Asked again because the key together with a copy of the database opens every stored credential.
-          The download is recorded in the audit log.
-        </p>
-      </div>
-      <button class="btn" type="submit">Download master key</button>
-    </form>
+  </section>
+  <div class="section-foot">
+    <button class="btn primary" type="submit">Save changes</button>
   </div>
-</div>
+</form>
 
-<div class="card settings-db-backups">
-  <div class="card-head">
-    <div>
+<section class="card flush settings-section settings-storage">
+  <div class="form-section">
+    <header class="section-head">
+      <h2>Storage</h2>
+      <p class="hint">Everything Feather knows lives in one SQLite file. Back it up together with the master key.</p>
+    </header>
+    <div class="section-body">
+      <dl class="kv settings-paths">
+        <dt>Database</dt><dd>{{.Data.DatabasePath}}</dd>
+        <dt>Spool directory</dt><dd>{{.Data.SpoolDir}}</dd>
+        <dt>Master key</dt>
+        <dd>{{if .Data.MasterKeyEnv}}FEATHER_MASTER_KEY (environment){{else}}{{.Data.MasterKeyPath}}{{end}}</dd>
+        <dt>Host</dt><dd>{{.Data.Host}}</dd>
+      </dl>
+      <div class="settings-master-block">
+        <div class="notice">
+          <strong>Keep the master key with your backups</strong>
+          MongoDB connection strings and cloud secrets are encrypted with it. Without the key, a copy of the database cannot be used.
+        </div>
+        <form method="post" action="/settings/master-key" autocomplete="off" class="settings-master">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <div class="field">
+            <label for="masterKeyPassword">Your password</label>
+            <input type="password" id="masterKeyPassword" name="password" required autocomplete="current-password"
+                   aria-describedby="masterKeyHint">
+            <p class="hint" id="masterKeyHint">
+              Asked again because the key together with a copy of the database opens every stored credential.
+              The download is recorded in the audit log.
+            </p>
+          </div>
+          <button class="btn" type="submit">{{template "icon-download"}} Download master key</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="card flush settings-section settings-db-backups">
+  <form method="post" action="/settings/db-backups" id="dbBackupsForm" class="form-section">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <header class="section-head">
       <h2>Database backups</h2>
       <p class="hint">
         One consistent snapshot of Feather's own database a day, taken while it keeps running.
         The newest ones are kept and older ones removed. Each needs the master key to be read.
       </p>
-    </div>
-    {{if .Data.SelfBackup.Enabled}}
-    <div class="row-buttons">
-      <form method="post" action="/settings/db-backups/run">
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <button class="btn" type="submit">Back up now</button>
-      </form>
-    </div>
-    {{end}}
-  </div>
-
-  <form method="post" action="/settings/db-backups">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <div class="row">
+    </header>
+    <div class="section-body">
       <div class="field">
         <label for="selfBackupKeep">Backups to keep</label>
-        <input type="number" id="selfBackupKeep" name="selfBackupKeep" value="{{.Data.SelfBackup.Keep}}"
+        <input class="field-narrow" type="number" id="selfBackupKeep" name="selfBackupKeep" value="{{.Data.SelfBackup.Keep}}"
                min="0" max="{{.Data.SelfBackupMax}}" aria-describedby="selfBackupKeep-hint">
         <p class="hint" id="selfBackupKeep-hint">
           One per day — 10 keeps the last 10 days. 0 turns automatic backups off; existing files are left alone.
@@ -106,178 +114,191 @@
       </div>
       <div class="field">
         <label for="selfBackupDir">Backup directory</label>
-        <input type="text" id="selfBackupDir" name="selfBackupDir"
+        <input class="mono" type="text" id="selfBackupDir" name="selfBackupDir"
                value="{{if ne .Data.SelfBackup.Dir .Data.SelfBackup.DefaultDir}}{{.Data.SelfBackup.Dir}}{{end}}"
                placeholder="{{.Data.SelfBackup.DefaultDir}}" aria-describedby="selfBackupDir-hint">
         <p class="hint" id="selfBackupDir-hint">
           An absolute path. Blank uses the default beside the database — a separate disk or mount is better.
         </p>
       </div>
-    </div>
-    <button class="btn primary" type="submit">Save</button>
-  </form>
 
-  {{if .Data.SelfBackupError}}
-  <div class="notice">
-    <strong>The backup directory could not be read</strong>
-    {{.Data.SelfBackupError}}
-  </div>
-  {{else if .Data.SelfBackups}}
-  <div class="table-wrap mid divided" tabindex="0" role="region" aria-label="Database backups">
-    <table>
-      <thead><tr><th scope="col">Day</th><th scope="col">File</th><th scope="col">Size</th></tr></thead>
-      <tbody>
-      {{range .Data.SelfBackups}}
-        <tr>
-          <td class="first">{{.Day.Format "Mon 2 Jan 2006"}}</td>
-          <td class="mono small break">{{.Path}}</td>
-          <td class="small dim">{{bytes .Size}}</td>
-        </tr>
+      {{if .Data.SelfBackupError}}
+      <div class="notice">
+        <strong>The backup directory could not be read</strong>
+        {{.Data.SelfBackupError}}
+      </div>
+      {{else if .Data.SelfBackups}}
+      <table class="settings-backups">
+        <thead><tr><th scope="col">Day</th><th scope="col">File</th><th scope="col" class="num">Size</th></tr></thead>
+        <tbody>
+        {{range .Data.SelfBackups}}
+          <tr>
+            <td class="nowrap">{{.Day.Format "Mon 2 Jan 2006"}}</td>
+            <td class="mono small break">{{.Path}}</td>
+            <td class="num small dim">{{bytes .Size}}</td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+      {{else if .Data.SelfBackup.Enabled}}
+      <p class="hint">No backups yet in {{.Data.SelfBackup.Dir}}.</p>
       {{end}}
-      </tbody>
-    </table>
+    </div>
+  </form>
+  <div class="section-foot">
+    {{if .Data.SelfBackup.Enabled}}
+    <form method="post" action="/settings/db-backups/run">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button class="btn" type="submit">Back up now</button>
+    </form>
+    {{end}}
+    <button class="btn primary" type="submit" form="dbBackupsForm">Save changes</button>
   </div>
-  {{else if .Data.SelfBackup.Enabled}}
-  <p class="hint divided">No backups yet in {{.Data.SelfBackup.Dir}}.</p>
-  {{end}}
-</div>
+</section>
 
-<div class="card settings-bundle">
-  <div class="card-head">
-    <div>
+<section class="card flush settings-section settings-bundle">
+  <div class="form-section">
+    <header class="section-head">
       <h2>Export &amp; import</h2>
       <p class="hint">
-        MongoDB accounts, destinations, retention configs, run history and the settings above, as one
+        Accounts, destinations, retention configs, run history and the settings above, as one
         file — choose which. Administrator logins never travel in it.
       </p>
-    </div>
-    <div class="row-buttons" data-dialog-buttons hidden>
-      <button class="btn" type="button" data-dialog-open="importDialog">Import…</button>
-      <button class="btn" type="button" data-dialog-open="exportDialog">Export…</button>
-    </div>
-  </div>
-
-  <div class="grid two modal-host">
-    <dialog class="modal" id="exportDialog" aria-labelledby="exportDialogTitle">
-      <div class="modal-head">
-        <h3 id="exportDialogTitle">Export</h3>
-        <button class="btn ghost icon-only" type="button" data-dialog-close aria-label="Close" hidden>&times;</button>
+    </header>
+    <div class="section-body">
+      <div class="notice">
+        <strong>An import changes what runs against your data</strong>
+        Retention configs decide what is archived and whether the originals are deleted. Check the
+        imported configs — and their deletion switches — before the next scheduled run.
       </div>
-      <form method="post" action="/settings/export" data-dialog-download>
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        {{template "bundle-sections" "export"}}
-        <div class="field">
-          <label for="exportPassphrase">Passphrase</label>
-          <input type="password" id="exportPassphrase" name="passphrase" minlength="{{.Data.MinPassphrase}}" autocomplete="new-password" aria-describedby="exportPassphrase-hint">
-          <p class="hint" id="exportPassphrase-hint">
-            At least {{.Data.MinPassphrase}} characters. Connection strings and cloud secrets are
-            re-sealed under it, so the file is safe to keep off this machine — and useless without
-            the passphrase. Store it somewhere you will still have it. Not needed when exporting
-            neither accounts nor destinations.
-          </p>
-        </div>
-        <div class="field">
-          <label for="exportPassphraseConfirm">Confirm passphrase</label>
-          <input type="password" id="exportPassphraseConfirm" name="passphraseConfirm" minlength="{{.Data.MinPassphrase}}" autocomplete="new-password">
-        </div>
-        <div class="field inline">
-          <input type="checkbox" id="withoutSecrets" name="withoutSecrets" value="true">
-          <label for="withoutSecrets">
-            Export without credentials
-            <span class="hint">
-              Leaves out connection strings and cloud secrets — no passphrase needed, and nothing
-              secret in the file. Importing it can add configs and refresh accounts that already
-              exist, but not create an account it has no credentials for.
-            </span>
-          </label>
-        </div>
-        <div class="modal-actions">
-          <button class="btn" type="button" data-dialog-close hidden>Cancel</button>
-          <button class="btn primary" type="submit">Download bundle</button>
-        </div>
-      </form>
-    </dialog>
+      <div class="grid two modal-host">
+        <dialog class="modal" id="exportDialog" aria-labelledby="exportDialogTitle">
+          <div class="modal-head">
+            <h3 id="exportDialogTitle">Export</h3>
+            <button class="btn ghost icon-only" type="button" data-dialog-close aria-label="Close" hidden>&times;</button>
+          </div>
+          <form method="post" action="/settings/export" data-dialog-download>
+            <input type="hidden" name="csrf" value="{{.CSRF}}">
+            {{template "bundle-sections" "export"}}
+            <div class="field">
+              <label for="exportPassphrase">Passphrase</label>
+              <input type="password" id="exportPassphrase" name="passphrase" minlength="{{.Data.MinPassphrase}}" autocomplete="new-password" aria-describedby="exportPassphrase-hint">
+              <p class="hint" id="exportPassphrase-hint">
+                At least {{.Data.MinPassphrase}} characters. Connection strings and cloud secrets are
+                re-sealed under it, so the file is safe to keep off this machine — and useless without
+                the passphrase. Store it somewhere you will still have it. Not needed when exporting
+                neither accounts nor destinations.
+              </p>
+            </div>
+            <div class="field">
+              <label for="exportPassphraseConfirm">Confirm passphrase</label>
+              <input type="password" id="exportPassphraseConfirm" name="passphraseConfirm" minlength="{{.Data.MinPassphrase}}" autocomplete="new-password">
+            </div>
+            <div class="field inline">
+              <input type="checkbox" id="withoutSecrets" name="withoutSecrets" value="true">
+              <label for="withoutSecrets">
+                Export without credentials
+                <span class="hint">
+                  Leaves out connection strings and cloud secrets — no passphrase needed, and nothing
+                  secret in the file. Importing it can add configs and refresh accounts that already
+                  exist, but not create an account it has no credentials for.
+                </span>
+              </label>
+            </div>
+            <div class="modal-actions">
+              <button class="btn" type="button" data-dialog-close hidden>Cancel</button>
+              <button class="btn primary" type="submit">Download bundle</button>
+            </div>
+          </form>
+        </dialog>
 
-    <dialog class="modal" id="importDialog" aria-labelledby="importDialogTitle">
-      <div class="modal-head">
-        <h3 id="importDialogTitle">Import</h3>
-        <button class="btn ghost icon-only" type="button" data-dialog-close aria-label="Close" hidden>&times;</button>
+        <dialog class="modal" id="importDialog" aria-labelledby="importDialogTitle">
+          <div class="modal-head">
+            <h3 id="importDialogTitle">Import</h3>
+            <button class="btn ghost icon-only" type="button" data-dialog-close aria-label="Close" hidden>&times;</button>
+          </div>
+          <form method="post" action="/settings/import" enctype="multipart/form-data"
+                data-confirm="Import this bundle into {{if .Data.InstanceName}}{{.Data.InstanceName}}{{else}}this Feather{{end}}? Imported retention configs are live immediately — including any that delete from MongoDB. Review Retention configs before their next scheduled run.">
+            <input type="hidden" name="csrf" value="{{.CSRF}}">
+            <div class="field">
+              <label for="bundle">Bundle file</label>
+              <input type="file" id="bundle" name="bundle" accept=".json,application/json" required>
+            </div>
+            {{template "bundle-sections" "import"}}
+            <div class="field">
+              <label for="importPassphrase">Passphrase</label>
+              <input type="password" id="importPassphrase" name="passphrase" autocomplete="off" aria-describedby="importPassphrase-hint">
+              <p class="hint" id="importPassphrase-hint">
+                The one the bundle was exported with. Leave empty for a bundle exported without
+                credentials, or when importing neither accounts nor destinations.
+              </p>
+            </div>
+            <div class="field inline">
+              <input type="checkbox" id="overwrite" name="overwrite" value="true">
+              <label for="overwrite">
+                Replace entries that already exist
+                <span class="hint">
+                  Off, the import only adds what is missing and leaves everything here untouched, so
+                  running it twice changes nothing the second time.
+                </span>
+              </label>
+            </div>
+            <div class="modal-actions">
+              <button class="btn" type="button" data-dialog-close hidden>Cancel</button>
+              <button class="btn primary" type="submit">Import bundle</button>
+            </div>
+          </form>
+        </dialog>
       </div>
-      <form method="post" action="/settings/import" enctype="multipart/form-data"
-            data-confirm="Import this bundle into {{if .Data.InstanceName}}{{.Data.InstanceName}}{{else}}this Feather{{end}}? Imported retention configs are live immediately — including any that delete from MongoDB. Review Retention configs before their next scheduled run.">
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <div class="field">
-          <label for="bundle">Bundle file</label>
-          <input type="file" id="bundle" name="bundle" accept=".json,application/json" required>
-        </div>
-        {{template "bundle-sections" "import"}}
-        <div class="field">
-          <label for="importPassphrase">Passphrase</label>
-          <input type="password" id="importPassphrase" name="passphrase" autocomplete="off" aria-describedby="importPassphrase-hint">
-          <p class="hint" id="importPassphrase-hint">
-            The one the bundle was exported with. Leave empty for a bundle exported without
-            credentials, or when importing neither accounts nor destinations.
-          </p>
-        </div>
-        <div class="field inline">
-          <input type="checkbox" id="overwrite" name="overwrite" value="true">
-          <label for="overwrite">
-            Replace entries that already exist
-            <span class="hint">
-              Off, the import only adds what is missing and leaves everything here untouched, so
-              running it twice changes nothing the second time.
-            </span>
-          </label>
-        </div>
-        <div class="modal-actions">
-          <button class="btn" type="button" data-dialog-close hidden>Cancel</button>
-          <button class="btn primary" type="submit">Import bundle</button>
-        </div>
-      </form>
-    </dialog>
+    </div>
   </div>
-
-  <div class="notice">
-    <strong>An import changes what runs against your data</strong>
-    Retention configs decide what is archived and whether the originals are deleted. Check the
-    imported configs — and their deletion switches — before the next scheduled run.
+  <div class="section-foot" data-dialog-buttons hidden>
+    <button class="btn" type="button" data-dialog-open="importDialog">{{template "icon-upload"}} Import…</button>
+    <button class="btn" type="button" data-dialog-open="exportDialog">{{template "icon-download"}} Export…</button>
   </div>
-</div>
+</section>
 
-<div class="card settings-password">
-  <h2>Change your password</h2>
-  <form method="post" action="/settings/password" autocomplete="off">
+<section class="card flush settings-section settings-password">
+  <form method="post" action="/settings/password" autocomplete="off" id="passwordForm" class="form-section">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <div class="row">
+    <header class="section-head">
+      <h2>Your password</h2>
+      <p class="hint">At least {{.Data.MinPassword}} characters. Changing it signs out every session for this account, this one included.</p>
+    </header>
+    <div class="section-body settings-narrow">
       <div class="field">
         <label for="currentPassword">Current password</label>
         <input type="password" id="currentPassword" name="currentPassword" required autocomplete="current-password">
       </div>
-      <div class="field">
-        <label for="newPassword">New password</label>
-        <input type="password" id="newPassword" name="newPassword" required minlength="{{.Data.MinPassword}}" autocomplete="new-password">
-      </div>
-      <div class="field">
-        <label for="confirmPassword">Confirm new password</label>
-        <input type="password" id="confirmPassword" name="confirmPassword" required minlength="{{.Data.MinPassword}}" autocomplete="new-password">
+      <div class="row">
+        <div class="field">
+          <label for="newPassword">New password</label>
+          <input type="password" id="newPassword" name="newPassword" required minlength="{{.Data.MinPassword}}" autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label for="confirmPassword">Confirm new password</label>
+          <input type="password" id="confirmPassword" name="confirmPassword" required minlength="{{.Data.MinPassword}}" autocomplete="new-password">
+        </div>
       </div>
     </div>
-    <button class="btn primary" type="submit">Change password</button>
   </form>
-</div>
+  <div class="section-foot">
+    <button class="btn primary" type="submit" form="passwordForm">Change password</button>
+  </div>
+</section>
 
-<div class="card settings-admins">
+<section class="card flush settings-section settings-admins">
   <div class="card-head">
     <div><h2>Administrators</h2><p class="hint">Everyone here can change retention configs, including whether data is deleted.</p></div>
   </div>
 
-  <div class="table-wrap mid" tabindex="0" role="region" aria-label="Administrators">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Administrators">
     <table>
       <thead><tr><th scope="col">Email</th><th scope="col">Added</th><th scope="col">Last signed in</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
       <tbody>
       {{range .Data.Admins}}
         <tr>
-          <td class="first">{{.Email}}{{if eq .ID $.User.ID}} <span class="badge muted">you</span>{{end}}</td>
+          <td class="first"><span class="admin-who"><span class="avatar" aria-hidden="true">{{slice .Email 0 1}}</span>{{.Email}}</span>{{if eq .ID $.User.ID}} <span class="badge muted">you</span>{{end}}</td>
           <td class="small dim">{{datetime .CreatedAt}}</td>
           <td class="small dim">{{since .LastLoginAt}}</td>
           <td class="actions">
@@ -294,22 +315,30 @@
     </table>
   </div>
 
-  <form method="post" action="/settings/admins" autocomplete="off" class="settings-subform" aria-label="Add an administrator">
+  <form method="post" action="/settings/admins" autocomplete="off" id="addAdminForm" class="form-section settings-add-admin" aria-label="Add an administrator">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <div class="row">
-      <div class="field">
-        <label for="email">Email address</label>
-        <input type="email" id="email" name="email" required autocomplete="off">
-      </div>
-      <div class="field">
-        <label for="password">Password</label>
-        <input type="password" id="password" name="password" required minlength="{{.Data.MinPassword}}" autocomplete="new-password" aria-describedby="adminPassword-hint">
-        <p class="hint" id="adminPassword-hint">At least {{.Data.MinPassword}} characters. Share it with them out of band and have them change it.</p>
+    <header class="section-head">
+      <h2>Add an administrator</h2>
+      <p class="hint">Share the password with them out of band and have them change it.</p>
+    </header>
+    <div class="section-body settings-narrow">
+      <div class="row">
+        <div class="field">
+          <label for="email">Email address</label>
+          <input type="email" id="email" name="email" required autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required minlength="{{.Data.MinPassword}}" autocomplete="new-password" aria-describedby="adminPassword-hint">
+          <p class="hint" id="adminPassword-hint">At least {{.Data.MinPassword}} characters.</p>
+        </div>
       </div>
     </div>
-    <button class="btn primary" type="submit">Add administrator</button>
   </form>
-</div>
+  <div class="section-foot">
+    <button class="btn primary" type="submit" form="addAdminForm">Add administrator</button>
+  </div>
+</section>
 {{end}}
 
 {{define "bundle-sections"}}

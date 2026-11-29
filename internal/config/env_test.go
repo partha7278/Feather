@@ -460,3 +460,70 @@ func TestSplitListDropsBlanksAndWhitespace(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadLegacyEnvImportsGoogleDriveDestinations(t *testing.T) {
+	dir := t.TempDir()
+	key := `{"type":"service_account","client_email":"feather@example.iam.gserviceaccount.com"}`
+	if err := os.WriteFile(filepath.Join(dir, "drive-key.json"), []byte(key+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "old.env")
+	body := strings.Join([]string{
+		"FEATHER_DESTINATIONS=drive-sa,drive-oauth",
+		"DEST_DRIVE_SA_PROVIDER=gdrive",
+		"DEST_DRIVE_SA_DRIVE_FOLDER_ID=folder123",
+		"DEST_DRIVE_SA_DRIVE_ID=shared456",
+		"DEST_DRIVE_SA_SERVICE_ACCOUNT_FILE=drive-key.json",
+		"DEST_DRIVE_SA_PREFIX=/feather/",
+		"DEST_DRIVE_OAUTH_PROVIDER=GDRIVE",
+		"DEST_DRIVE_OAUTH_OAUTH_CLIENT_ID=abc.apps.googleusercontent.com",
+		"DEST_DRIVE_OAUTH_OAUTH_CLIENT_SECRET=shh",
+		"DEST_DRIVE_OAUTH_OAUTH_REFRESH_TOKEN=refresh",
+	}, "\n")
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	legacy, err := LoadLegacyEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sa := legacy.Destinations["drive-sa"]
+	if sa.Provider != ProviderGDrive || sa.DriveFolderID != "folder123" || sa.DriveID != "shared456" || sa.Prefix != "feather/" {
+		t.Errorf("service account destination imported as %+v", sa)
+	}
+	if sa.ServiceAccountJSON != key {
+		t.Errorf("the key file was not read relative to the env file: %q", sa.ServiceAccountJSON)
+	}
+	if !sa.Ready() {
+		t.Error("a service account destination should be usable straight away")
+	}
+
+	oauth := legacy.Destinations["drive-oauth"]
+	if oauth.Provider != ProviderGDrive || oauth.OAuthClientID != "abc.apps.googleusercontent.com" ||
+		oauth.OAuthClientSecret != "shh" || oauth.OAuthRefreshToken != "refresh" {
+		t.Errorf("OAuth destination imported as %+v", oauth)
+	}
+	if !oauth.Ready() {
+		t.Error("an OAuth destination with a refresh token should be usable straight away")
+	}
+}
+
+func TestLoadLegacyEnvRefusesAnIncompleteDriveDestination(t *testing.T) {
+	dir := t.TempDir()
+	cases := map[string]string{
+		"no credentials":     "DEST_D_PROVIDER=gdrive\nDEST_D_DRIVE_FOLDER_ID=f\n",
+		"missing key file":   "DEST_D_PROVIDER=gdrive\nDEST_D_DRIVE_FOLDER_ID=f\nDEST_D_SERVICE_ACCOUNT_FILE=nope.json\n",
+		"key without folder": "DEST_D_PROVIDER=gdrive\nDEST_D_SERVICE_ACCOUNT_JSON={\"type\":\"service_account\"}\n",
+	}
+	for name, vars := range cases {
+		path := filepath.Join(dir, strings.ReplaceAll(name, " ", "-")+".env")
+		if err := os.WriteFile(path, []byte("FEATHER_DESTINATIONS=d\n"+vars), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadLegacyEnv(path); err == nil {
+			t.Errorf("%s: an unusable Drive destination was imported", name)
+		}
+	}
+}

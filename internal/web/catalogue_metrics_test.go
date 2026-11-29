@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/unifers/feather/internal/dest"
 	"github.com/unifers/feather/internal/store"
 )
@@ -176,6 +178,44 @@ func TestARunDetailPageRenders(t *testing.T) {
 	}
 	if ct := response.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
 		t.Errorf("content type %q", ct)
+	}
+}
+
+func TestAnInFlightRunShowsItsCurrentStage(t *testing.T) {
+	server := testServer(t)
+	createAdmin(t, server)
+	session := signIn(t, server)
+	seedData(t, server)
+
+	ctx := context.Background()
+	run := &store.Run{ID: uuid.New(), ConfigName: "orders-archive", Database: "shop", Collection: "orders",
+		Trigger: store.TriggerCron, Host: "test"}
+	if err := server.app.Store.StartRun(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	run.DocsMatched, run.DocsScanned, run.BatchCount = 1000, 400, 1
+	if err := server.app.Store.UpdateRunProgress(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.app.Store.UpdateRunPhase(ctx, run, store.PhaseUploading); err != nil {
+		t.Fatal(err)
+	}
+
+	response := get(t, server, "/runs/"+run.ID.String(), session)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", response.Code, response.Body.String())
+	}
+	body := response.Body.String()
+	for _, want := range []string{"Uploading &amp; verifying", "batch 2", `class="run-step done"`,
+		`class="run-step active" aria-current="step"`, "400 read", "/runs/" + run.ID.String() + "/stop"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("run page is missing %q", want)
+		}
+	}
+
+	runs := get(t, server, "/runs", session).Body.String()
+	if !strings.Contains(runs, `<div class="small dim run-phase">Uploading &amp; verifying</div>`) {
+		t.Error("the runs list does not show the in-flight run's stage")
 	}
 }
 

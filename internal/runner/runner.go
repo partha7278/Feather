@@ -46,6 +46,18 @@ type Runner struct {
 
 	// sourceFor overrides how the collection is resolved. Only tests set it.
 	sourceFor func(context.Context, *config.JobConfig) (mongox.Source, error)
+
+	// active holds a way to stop each run this process is executing, by config
+	// name. A config has at most one run in flight here, which the job lease
+	// guarantees.
+	activeMu sync.Mutex
+	active   map[string]activeRun
+}
+
+// activeRun is one in-flight run and the handle that stops it.
+type activeRun struct {
+	runID uuid.UUID
+	stop  context.CancelCauseFunc
 }
 
 // UsePostgres gives the runner the PostgreSQL accounts. It is separate from
@@ -98,6 +110,64 @@ var ErrLocked = errors.New("another run of this config is already in progress")
 // ErrLeaseLost means this run's claim on the config was taken over while it was
 // still working. It stops rather than risk two processes deleting at once.
 var ErrLeaseLost = errors.New("this run lost its lease to another process")
+
+// ErrStopped means an operator asked for the run to stop. It unwinds through
+// the same path as any other failure, so batches already archived (and, where
+// deletion is on, already deleted and recorded) stay recorded, and nothing in
+// the unfinished batch is deleted.
+var ErrStopped = errors.New("stopped by an operator")
+
+// Stop asks the in-flight run of the named config to stop and reports whether
+// there was one in this process to stop. It returns immediately; the run winds
+// down on its own and closes its row as failed or partial.
+func (r *Runner) Stop(configName string) bool {
+	r.activeMu.Lock()
+	defer r.activeMu.Unlock()
+	a, ok := r.active[configName]
+	if ok {
+		a.stop(ErrStopped)
+	}
+	return ok
+}
+
+// StopRun stops a run by its ID, so a stale page cannot stop a later run of
+// the same config. It reports whether that run was in flight here.
+func (r *Runner) StopRun(runID uuid.UUID) bool {
+	r.activeMu.Lock()
+	defer r.activeMu.Unlock()
+	for _, a := range r.active {
+		if a.runID == runID {
+			a.stop(ErrStopped)
+			return true
+		}
+	}
+	return false
+}
+
+// ActiveRun reports the ID of the named config's in-flight run in this
+// process, if any.
+func (r *Runner) ActiveRun(configName string) (uuid.UUID, bool) {
+	r.activeMu.Lock()
+	defer r.activeMu.Unlock()
+	a, ok := r.active[configName]
+	return a.runID, ok
+}
+
+func (r *Runner) register(configName string, runID uuid.UUID, stop context.CancelCauseFunc) func() {
+	r.activeMu.Lock()
+	if r.active == nil {
+		r.active = map[string]activeRun{}
+	}
+	r.active[configName] = activeRun{runID: runID, stop: stop}
+	r.activeMu.Unlock()
+	return func() {
+		r.activeMu.Lock()
+		if a, ok := r.active[configName]; ok && a.runID == runID {
+			delete(r.active, configName)
+		}
+		r.activeMu.Unlock()
+	}
+}
 
 // Run executes one retention job end to end.
 //
@@ -166,6 +236,11 @@ func (r *Runner) Run(ctx context.Context, job *config.JobConfig, trigger store.T
 	if err := r.store.StartRun(ctx, run); err != nil {
 		return &Outcome{Status: store.RunFailed}, err
 	}
+	// Registered once the row exists, so a stop always has a run ID to name.
+	// Stopping cancels the same context a lost lease does: the run unwinds
+	// through the ordinary failure path, which is already what keeps a
+	// deadline mid-batch from deleting anything it has not stored.
+	defer r.register(job.Name, run.ID, cancelOnLeaseLoss)()
 	log = log.With("run_id", run.ID)
 	log.Info("run started", "engine", job.Source.EngineName(), "filter", q.text, "dry_run", job.DryRun,
 		"destinations", job.Destinations, "delete_after_archive", job.Retention.DeleteAfterArchive)
@@ -294,6 +369,7 @@ func (r *Runner) execute(ctx context.Context, log *slog.Logger, job *config.JobC
 	// run touches — the count, the cursor, and every delete — is bounded by
 	// the fence, so a record written while the run is working belongs to the
 	// next run rather than being swept up by this one.
+	r.setPhase(ctx, log, run, store.PhaseCounting)
 	found, err := src.Fence(ctx)
 	if err != nil {
 		return outcome, err
@@ -334,6 +410,7 @@ func (r *Runner) execute(ctx context.Context, log *slog.Logger, job *config.JobC
 	seq := 0
 
 	for {
+		r.setPhase(ctx, log, run, store.PhaseFetching)
 		batch, more, err := r.fillBatch(ctx, cursor, job, spoolDir, run)
 		if err != nil {
 			return outcome, err
@@ -369,6 +446,17 @@ func (r *Runner) execute(ctx context.Context, log *slog.Logger, job *config.JobC
 	return outcome, nil
 }
 
+// progressFlushEvery bounds how often a filling batch writes its counters.
+const progressFlushEvery = 2 * time.Second
+
+// setPhase records the stage the run has moved into. It is for watching a run,
+// not for its correctness, so a failure to write it is only logged.
+func (r *Runner) setPhase(ctx context.Context, log *slog.Logger, run *store.Run, phase store.RunPhase) {
+	if err := r.store.UpdateRunPhase(ctx, run, phase); err != nil && ctx.Err() == nil {
+		log.Warn("could not record run phase", "phase", phase, "error", err)
+	}
+}
+
 type batch struct {
 	spool  *archive.Spool
 	result *archive.Result
@@ -392,7 +480,16 @@ func (r *Runner) fillBatch(ctx context.Context, cursor source.Stream, job *confi
 	}
 
 	more := true
+	lastFlush := time.Now()
 	for {
+		// A batch can take minutes to fill. Without this the scanned count only
+		// moved between batches, so a healthy fetch looked frozen.
+		if time.Since(lastFlush) >= progressFlushEvery {
+			lastFlush = time.Now()
+			if err := r.store.UpdateRunProgress(ctx, run); err != nil {
+				r.log.Warn("could not flush run progress", "config", job.Name, "error", err)
+			}
+		}
 		if spool.DocCount() >= int64(job.Batch.MaxDocs) || spool.RawBytes() >= int64(job.Batch.MaxBytes) {
 			break
 		}
@@ -488,6 +585,7 @@ func (r *Runner) shipBatch(ctx context.Context, log *slog.Logger, job *config.Jo
 		return err
 	}
 
+	r.setPhase(ctx, log, run, store.PhaseUploading)
 	if err := r.uploadEverywhere(ctx, log, job, run, targets, b, artifact, baseKey); err != nil {
 		return err
 	}
@@ -501,6 +599,7 @@ func (r *Runner) shipBatch(ctx context.Context, log *slog.Logger, job *config.Jo
 	}
 
 	// Every copy is stored and verified; the source documents may now go.
+	r.setPhase(ctx, log, run, store.PhaseDeleting)
 	deleted, err := src.DeleteByIDs(ctx, log, b.spool.IDs(), job.Retention.DeleteBatchSize)
 
 	// Counted before the error is checked, and recorded before it is returned.

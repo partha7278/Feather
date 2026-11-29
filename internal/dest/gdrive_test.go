@@ -344,6 +344,15 @@ func (f *fakeDrive) write(w http.ResponseWriter, r *http.Request, id string) {
 		}
 		f.files[file.id] = file
 	}
+	// A metadata-only update — a rename — changes only the fields it sends,
+	// as Drive does; it must not wipe the file's content.
+	if ok && !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
+		if metadata.Name != "" {
+			file.name = metadata.Name
+		}
+		writeJSON(w, &drive.File{Id: file.id, Name: file.name, Size: int64(len(file.content))})
+		return
+	}
 	file.name = metadata.Name
 	file.mimeType = metadata.MimeType
 	file.properties = metadata.AppProperties
@@ -371,6 +380,9 @@ func (f *fakeDrive) get(w http.ResponseWriter, r *http.Request, id string) {
 		Size: int64(len(file.content)), Sha256Checksum: sum(file.content),
 		AppProperties: file.properties,
 		Capabilities:  &drive.FileCapabilities{CanAddChildren: !file.readOnly},
+	}
+	if file.parent != "" {
+		out.Parents = []string{file.parent}
 	}
 	if file.mimeType != driveFolderMIME {
 		// Drive reports no checksum for folders, and feather must not compare one.

@@ -77,6 +77,10 @@
           <td class="actions">
             {{if $running}}
               <span class="badge busy">running</span>
+              <form method="post" action="/configs/{{.ID}}/stop" data-confirm="Stop the run of {{$job.Name}}? Batches already archived stay recorded; the batch in progress is abandoned and nothing in it is deleted.">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <button class="btn small danger cfg-run" type="submit">{{template "icon-stop"}}<span class="label-collapse">Stop</span><span class="visually-hidden"> {{$job.Name}}</span></button>
+              </form>
             {{else}}
               {{if $dryFirst}}
               <form method="post" action="/configs/{{.ID}}/run">

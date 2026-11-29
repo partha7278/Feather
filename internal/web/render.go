@@ -227,6 +227,8 @@ var templateFuncs = template.FuncMap{
 	"duration":    humanDuration,
 	"yesNo":       func(v bool) string { return map[bool]string{true: "yes", false: "no"}[v] },
 	"statusTone":  statusTone,
+	"phaseLabel":  phaseLabel,
+	"lower":       strings.ToLower,
 	"auditLabel":  auditLabel,
 	"prettyJSON":  prettyJSON,
 	"compactJSON": compactJSON,

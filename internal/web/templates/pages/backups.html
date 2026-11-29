@@ -99,7 +99,7 @@
             {{end}}
           </td>
           <td class="actions">
-            <a class="btn small ghost icon-only" href="/runs/{{.RunID}}" title="Run details" aria-label="Run details for {{.FileName}}">{{template "icon-activity"}}</a>
+            <a class="btn small icon-only" href="/runs/{{.RunID}}" title="Run details" aria-label="Run details for {{.FileName}}">{{template "icon-activity"}}</a>
             {{if .Copies}}
               {{if .IsPostgres}}
               <a class="btn small icon-only" href="/backups/{{.ID}}/download" title="Download ({{.Codec}}-compressed NDJSON, one row_to_json row per line — feather restore {{.ID}} puts it back)" aria-label="Download {{.FileName}}">{{template "icon-download"}}</a>
@@ -107,6 +107,7 @@
               <a class="btn small icon-only" href="/backups/{{.ID}}/download" title="Download ({{.Codec}}-compressed NDJSON — mongoimport reads it after decompressing)" aria-label="Download {{.FileName}}">{{template "icon-download"}}</a>
               <a class="btn small icon-only" href="/imports/new?archive={{.ID}}" title="Import into MongoDB" aria-label="Import {{.FileName}} into MongoDB">{{template "icon-upload"}}</a>
               {{end}}
+              <a class="btn small icon-only" href="/backups/{{.ID}}/rename" title="Rename" aria-label="Rename {{.FileName}}">{{template "icon-pencil"}}</a>
             {{end}}
           </td>
         </tr>

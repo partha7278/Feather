@@ -28,7 +28,9 @@ page you can open rather than a guess.
 - **Portable.** Every account, destination and retention config exports as one
   file — credentials re-sealed under a passphrase you choose — and imports into
   another feather.
-- **Your file names.** The name of every archive file is a template you write.
+- **Your file names.** The name of every archive file is a template you write,
+  and any archive already stored can be renamed from the Archives page — every
+  copy, on every destination, with the catalogue following along.
 
 ## Install
 
@@ -374,6 +376,25 @@ those across:
 
 ```bash
 feather import --from-env .env --from-configs ./configs
+```
+
+Each alias in `FEATHER_DESTINATIONS` is read from its `DEST_<ALIAS>_*`
+variables. S3 and Oracle use `REGION`, `BUCKET`, `ENDPOINT`, `ACCESS_KEY_ID`
+and `SECRET_ACCESS_KEY`. Google Drive (`DEST_<ALIAS>_PROVIDER=gdrive`) uses
+`DRIVE_FOLDER_ID` and optionally `DRIVE_ID`, plus either a service account
+(`SERVICE_ACCOUNT_FILE`, a path relative to the env file, or the key inline as
+`SERVICE_ACCOUNT_JSON`, with `DRIVE_SUBJECT` to impersonate) or an OAuth client
+(`OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET` and, if it is already authorised,
+`OAUTH_REFRESH_TOKEN`; without one, press Connect on the destination after
+importing).
+
+```bash
+FEATHER_DESTINATIONS=s3-primary,drive-backup
+DEST_S3_PRIMARY_REGION=ap-south-1
+DEST_S3_PRIMARY_BUCKET=unifers-archive
+DEST_DRIVE_BACKUP_PROVIDER=gdrive
+DEST_DRIVE_BACKUP_DRIVE_FOLDER_ID=1AbCdEf...
+DEST_DRIVE_BACKUP_SERVICE_ACCOUNT_FILE=drive-key.json
 ```
 
 Accounts and configs already in the database are left alone, so it is safe to

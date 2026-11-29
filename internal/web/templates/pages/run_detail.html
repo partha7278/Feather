@@ -15,10 +15,18 @@
       <div><dt>Run ID</dt><dd class="mono run-id">{{$run.RunID}}</dd></div>
     </dl>
   </div>
-  {{if .Data.Artifacts}}
+  {{if or (not $run.FinishedAt) .Data.Artifacts}}
   <div class="page-actions">
+    {{if not $run.FinishedAt}}
+    <form method="post" action="/runs/{{$run.RunID}}/stop" data-confirm="Stop this run of {{$run.ConfigName}}? Batches already archived stay recorded; the batch in progress is abandoned and nothing in it is deleted.">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <button class="btn danger" type="submit">{{template "icon-stop"}} Stop run</button>
+    </form>
+    {{end}}
+    {{if .Data.Artifacts}}
     <a class="btn" href="/backups{{queryString "run" $run.RunID}}">{{template "icon-archive"}} Files from this run</a>
     {{if $run.FinishedAt}}<a class="btn" href="/imports/new{{queryString "run" $run.RunID}}">{{template "icon-upload"}} Import this run</a>{{end}}
+    {{end}}
   </div>
   {{end}}
 </div>
@@ -26,9 +34,23 @@
 {{if not $run.FinishedAt}}
 <section class="card progress-panel" aria-labelledby="progress-title">
   <div class="progress-head">
-    <h2 id="progress-title">Archiving in progress</h2>
+    <h2 id="progress-title">{{with phaseLabel $run.Phase}}{{.}}{{else}}Archiving in progress{{end}}{{if and $run.Phase (ne (print $run.Phase) "counting")}} <span class="dim">· batch {{$run.CurrentBatch}}</span>{{end}}</h2>
     {{if gt $run.DocsMatched 0}}<span class="progress-pct" aria-hidden="true">{{$run.Progress}}%</span>{{end}}
   </div>
+  {{with .Data.Steps}}
+  <ol class="run-steps" aria-label="Stages of the current batch">
+    {{range .}}
+    <li class="run-step {{.State}}"{{if eq .State "active"}} aria-current="step"{{end}}>
+      <span class="run-step-mark" aria-hidden="true">{{if eq .State "done"}}{{template "icon-check"}}{{end}}</span>
+      <span class="run-step-text">
+        <span class="run-step-label">{{.Label}}</span>
+        {{if .Detail}}<span class="run-step-detail tabular">{{.Detail}}</span>{{end}}
+      </span>
+      <span class="visually-hidden">({{if eq .State "done"}}done{{else if eq .State "active"}}in progress{{else}}not started{{end}})</span>
+    </li>
+    {{end}}
+  </ol>
+  {{end}}
   {{if gt $run.DocsMatched 0}}
     <div class="progress" role="progressbar" aria-valuenow="{{$run.Progress}}" aria-valuemin="0" aria-valuemax="100"
          aria-label="Archiving progress">
@@ -50,7 +72,7 @@
 
 {{if and $trouble $run.FinishedAt}}
 <div class="notice danger run-trouble">
-  <strong>This run did not complete cleanly</strong>
+  <strong>This run did not complete cleanly{{with phaseLabel $run.Phase}} <span class="dim">— while {{lower .}}</span>{{end}}</strong>
   {{if $run.Error}}<span class="break">{{$run.Error}}</span>{{end}}
   <p class="data-fate">
     <strong>What happened to your data:</strong>

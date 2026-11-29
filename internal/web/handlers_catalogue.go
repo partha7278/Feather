@@ -175,8 +175,17 @@ func (s *Server) handleRunDetail(w http.ResponseWriter, r *http.Request) {
 	// Only while there is something to watch. A finished run never changes,
 	// and a page left open on one should not keep waking the database.
 	refresh := 0
+	var steps []runStep
 	if run.FinishedAt == nil {
-		refresh = 10
+		refresh = 5
+		// The config's current deletion setting, which is what the run was
+		// started with unless someone changed it mid-run. A config deleted since
+		// simply shows no delete step.
+		deletes := false
+		if record, err := s.app.Store.JobByName(r.Context(), run.ConfigName); err == nil {
+			deletes = record.Config.Retention.DeleteAfterArchive
+		}
+		steps = runSteps(run, deletes)
 	}
 
 	s.render(w, r, "run_detail", pageData{
@@ -187,6 +196,7 @@ func (s *Server) handleRunDetail(w http.ResponseWriter, r *http.Request) {
 			"Run":       run,
 			"Filter":    filter,
 			"Artifacts": artifacts,
+			"Steps":     steps,
 		},
 	})
 }

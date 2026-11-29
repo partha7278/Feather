@@ -73,7 +73,7 @@
 .overview .first-run .btn { flex: none; margin-left: auto; }
 
 /* "(server time)" qualifies the heading without shouting. */
-.overview .th-note { font-weight: 400; }
+.overview .th-note { font-weight: 400; text-transform: none; letter-spacing: 0; }
 
 @media (max-width: 860px) {
   .overview .runs-table td.first { width: auto; }

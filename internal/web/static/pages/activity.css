@@ -194,3 +194,21 @@
   table.stack.audit-table tr.is-destructive { box-shadow: inset 3px 0 0 var(--warn); background: color-mix(in srgb, var(--warn-soft) 70%, var(--surface)); }
   .table-wrap table.stack.audit-table tr.is-destructive > td:first-child { box-shadow: none; }
 }
+
+/* Stages of an in-flight run's current batch. */
+.run-steps { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.run-step { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--text-dim); min-width: 0; }
+.run-step-mark { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 999px; border: 1.5px solid var(--border); display: grid; place-items: center; }
+.run-step-mark svg { width: 12px; height: 12px; }
+.run-step-text { display: flex; flex-direction: column; min-width: 0; }
+.run-step-label { font-weight: 500; }
+.run-step-detail { font-size: 12px; }
+.run-step.done { color: var(--text); }
+.run-step.done .run-step-mark { background: var(--good-soft); border-color: var(--good-line); color: var(--good); }
+.run-step.active { color: var(--text); background: var(--busy-soft); border-color: var(--busy-line); }
+.run-step.active .run-step-mark { border-color: var(--busy); border-top-color: transparent; animation: run-step-spin 0.9s linear infinite; }
+@keyframes run-step-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .run-step.active .run-step-mark { animation: none; border-top-color: var(--busy); background: var(--busy); }
+}
+.run-phase { margin-top: 2px; }

@@ -1,0 +1,11 @@
+-- Which stage a run is in: counting, fetching (records are compressed as they
+-- stream into the spool file), uploading (and verifying), deleting.
+--
+-- Counters alone say how far a run has got, not what it is doing — a run
+-- sitting on the same numbers for ten minutes could be uploading a large file
+-- or stuck on a slow delete. Kept after the run ends, so a failed run also
+-- says which stage it failed in.
+--
+-- '' means "not recorded", which is what every run from before this column
+-- reads as.
+ALTER TABLE feather_runs ADD COLUMN phase TEXT NOT NULL DEFAULT '';

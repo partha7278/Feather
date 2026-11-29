@@ -27,6 +27,7 @@ const (
 	AuditDeletionEnabled  = "config.deletion.enabled"
 	AuditDeletionDisabled = "config.deletion.disabled"
 	AuditRunStarted       = "config.run_started"
+	AuditRunStopped       = "config.run_stopped"
 
 	AuditSourceSaved       = "mongo_source.saved"
 	AuditSourceDeleted     = "mongo_source.deleted"
@@ -41,7 +42,10 @@ const (
 	// feather, and "who pulled the January orders?" is a question someone
 	// eventually asks.
 	AuditArchiveDownloaded = "archive.downloaded"
-	AuditDatabaseBackedUp  = "settings.backup_taken"
+	// A rename moves objects in the operator's buckets, so it is recorded with
+	// both names: "where did orders-2026-01 go?" has to stay answerable.
+	AuditArchiveRenamed   = "archive.renamed"
+	AuditDatabaseBackedUp = "settings.backup_taken"
 
 	// Putting documents back. An import that only adds what is missing is
 	// recorded like any other change; one that overwrites documents by _id has

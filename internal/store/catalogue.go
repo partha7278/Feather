@@ -67,6 +67,13 @@ func (s *Store) UpdateRunProgress(ctx context.Context, run *Run) error {
 	return err
 }
 
+// UpdateRunPhase records which stage a run has moved into.
+func (s *Store) UpdateRunPhase(ctx context.Context, run *Run, phase RunPhase) error {
+	run.Phase = phase
+	_, err := s.db.ExecContext(ctx, `UPDATE feather_runs SET phase = ? WHERE id = ?`, string(phase), run.ID.String())
+	return err
+}
+
 // InsertArtifact records one compressed file.
 func (s *Store) InsertArtifact(ctx context.Context, a *Artifact) error {
 	if a.ID == uuid.Nil {
@@ -218,23 +225,25 @@ func (s *Store) FailStaleRuns(ctx context.Context, host string) (int64, error) {
 
 const runColumns = `
 	id, config_name, status, trigger, dry_run, started_at, finished_at,
-	docs_matched, docs_scanned, docs_archived, docs_deleted, bytes_compressed, batch_count, COALESCE(error, '')`
+	docs_matched, docs_scanned, docs_archived, docs_deleted, bytes_compressed, batch_count, phase, COALESCE(error, '')`
 
 func scanRunSummary(rows interface{ Scan(...any) error }) (RunSummary, error) {
 	var (
 		summary             RunSummary
 		id, status, trigger string
+		phase               string
 		dryRun              int
 		startedAt           string
 		finishedAt          sql.NullString
 	)
 	if err := rows.Scan(&id, &summary.ConfigName, &status, &trigger, &dryRun, &startedAt, &finishedAt,
 		&summary.DocsMatched, &summary.DocsScanned, &summary.DocsArchived, &summary.DocsDeleted,
-		&summary.BytesStored, &summary.Batches, &summary.Error); err != nil {
+		&summary.BytesStored, &summary.Batches, &phase, &summary.Error); err != nil {
 		return summary, err
 	}
 	summary.RunID, _ = uuid.Parse(id)
 	summary.Status = RunStatus(status)
+	summary.Phase = RunPhase(phase)
 	summary.Trigger = TriggerKind(trigger)
 	summary.DryRun = dryRun != 0
 	started, err := parseTime(startedAt)

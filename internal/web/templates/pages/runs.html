@@ -37,7 +37,7 @@
             {{if and .DryRun (ne (print .Status) "dry_run")}}<span class="badge muted">dry run</span>{{end}}
             {{if .Error}}<div class="row-error" title="{{.Error}}">{{truncate 400 .Error}}</div>{{end}}
           </td>
-          <td>{{if eq (print .Status) "dry_run"}}<span class="badge muted">dry run</span>{{else}}<span class="badge {{statusTone .Status}}">{{.Status}}</span>{{end}}</td>
+          <td>{{if eq (print .Status) "dry_run"}}<span class="badge muted">dry run</span>{{else}}<span class="badge {{statusTone .Status}}">{{.Status}}</span>{{end}}{{if not .FinishedAt}}{{with phaseLabel .Phase}}<div class="small dim run-phase">{{.}}</div>{{end}}{{end}}</td>
           <td class="small dim nowrap">{{if eq (print .Trigger) "cron"}}Scheduled{{else if eq (print .Trigger) "ui"}}Control panel{{else if eq (print .Trigger) "manual"}}Command line{{else}}{{.Trigger}}{{end}}</td>
           <td class="nowrap" title="{{since .StartedAt}}">{{datetime .StartedAt}}</td>
           <td class="num dim">{{duration .Duration}}</td>

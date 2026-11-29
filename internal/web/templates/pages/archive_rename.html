@@ -1,0 +1,70 @@
+{{define "content"}}
+{{$item := .Data.Item}}
+<div class="page-head">
+  <div>
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="/backups">Archives</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">Rename</span>
+    </nav>
+    <h1>Rename archive</h1>
+    <p>Gives every stored copy of this file a new name, in the folder it is already in. The contents do not change.</p>
+  </div>
+</div>
+
+{{if .Data.Blocker}}
+<div class="notice info">
+  <strong>This archive cannot be renamed right now</strong>
+  {{.Data.Blocker}}
+</div>
+{{end}}
+
+<form method="post" action="/backups/{{$item.ID}}/rename" class="long-form">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+
+  <section class="card form-section">
+    <header class="section-head">
+      <h2>File name</h2>
+      <p class="hint">Currently <span class="mono break">{{$item.FileName}}</span></p>
+    </header>
+    <div class="section-body">
+      <div class="field">
+        <label for="name">New name</label>
+        <input type="text" id="name" name="name" value="{{.Data.Stem}}" required maxlength="200"
+               pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" autocomplete="off" spellcheck="false"
+               aria-describedby="name-hint" {{if .Data.Blocker}}disabled{{end}}>
+        <p class="hint" id="name-hint">
+          Letters, numbers, dots, dashes and underscores.
+          {{if .Data.Suffix}}<span class="mono">{{.Data.Suffix}}</span> is kept on the end, so the file still reads as what it is.{{end}}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card form-section">
+    <header class="section-head">
+      <h2>Copies</h2>
+      <p class="hint">Each one is renamed where it is. On S3-compatible storage that means a server-side copy, a full re-read of the copy, and only then removal of the original. Google Drive renames in place.</p>
+    </header>
+    <div class="section-body">
+      <div class="copies">
+        {{range $item.Copies}}
+          <div class="copy">
+            <span class="badge {{statusTone .Status}}">{{.Status}}</span>
+            <span>
+              <span class="copy-alias">{{.Alias}}</span><span class="dim">{{if .StorageClass}} · {{.StorageClass}}{{end}} · {{bytes .SizeBytes}}</span>
+              <span class="where">{{.LocationURL}}</span>
+            </span>
+          </div>
+        {{end}}
+      </div>
+      <p class="hint">Copies in an archival storage class (Glacier, Deep Archive, Archive) and S3 objects over 5 GiB cannot be renamed. Copies that are not uploaded or verified are skipped.</p>
+    </div>
+  </section>
+
+  <div class="actions-bar">
+    <span class="spacer"></span>
+    <a class="btn ghost" href="/backups">Cancel</a>
+    <button class="btn primary" type="submit" {{if .Data.Blocker}}disabled{{end}}
+            data-confirm="Rename every copy of {{$item.FileName}}? Anything outside Feather that refers to the old name will need updating.">Rename</button>
+  </div>
+</form>
+{{end}}

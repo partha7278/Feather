@@ -74,69 +74,70 @@
   .error-card .button-row .btn { flex: 1 1 auto; justify-content: center; }
 }
 
-/* === Settings ============================================================= */
+/* === Settings =============================================================
+   Every section is a flush card holding one or more .form-section grids
+   (title left, fields right) and a .section-foot with its own save button —
+   the same shape as the config and destination forms. */
 
-/* Storage: label above, path below in a quiet mono well, so a long path
-   wraps over the full card width rather than inside a narrow column. */
-.kv.settings-paths { grid-template-columns: 1fr; gap: 0; margin: 0 0 20px; }
-.kv.settings-paths dt { margin: 0 0 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-faint); }
-.kv.settings-paths dd {
-  margin: 0 0 12px;
-  padding: 6px 10px;
-  border-radius: var(--radius-xs);
-  background: var(--surface-3);
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 12px;
+.settings-section .section-body > .field:last-child,
+.settings-section .section-body > .row:last-child > .field { margin-bottom: 0; }
+.settings-narrow { max-width: 640px; }
+
+/* Storage: label on the left, the path in mono on the right; long paths wrap
+   inside their own column. */
+.kv.settings-paths {
+  grid-template-columns: minmax(120px, max-content) minmax(0, 1fr);
+  gap: 0;
+  margin: 0 0 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.kv.settings-paths dt, .kv.settings-paths dd {
+  padding: 9px 12px;
+  border-top: 1px solid var(--border-soft);
   line-height: 20px;
-  overflow-wrap: anywhere;
 }
-.kv.settings-paths dd:last-of-type { margin-bottom: 0; }
+.kv.settings-paths dt:first-of-type, .kv.settings-paths dd:first-of-type { border-top: 0; }
+.kv.settings-paths dt { background: var(--surface-2); font-size: 12px; font-weight: 500; color: var(--text-dim); }
+.kv.settings-paths dd { margin: 0; color: var(--text); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 
-/* Master key: the notice and the download form read as one guarded block. */
-.settings-storage > .notice { margin: 0; border-color: var(--warn-line); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--warn-soft); }
-.card.settings-storage > form.settings-master {
-  margin: 0;
-  padding: 16px;
-  border: 1px solid var(--warn-line);
-  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
-  background: var(--surface);
-}
+/* Master key: the warning and the download form read as one guarded block. */
+.settings-master-block { border: 1px solid var(--warn-line); border-radius: var(--radius-sm); overflow: hidden; }
+.settings-master-block > .notice { margin: 0; border: 0; border-bottom: 1px solid var(--warn-line); border-radius: 0; background: var(--warn-soft); }
+.settings-master-block > form.settings-master { margin: 0; padding: 16px; background: var(--surface); }
 .settings-master .field { margin-bottom: 12px; }
 
-/* Forms that close a card get a clear seam above them. */
-.card form.settings-subform { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-soft); }
-/* Under the admin table the table's own bottom rule is the seam. */
-.settings-admins form.settings-subform { margin-top: 0; padding-top: 0; border-top: 0; }
-.settings-admins form.settings-subform[aria-label]::before {
-  content: attr(aria-label);
-  display: block;
-  margin: 0 0 12px;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-}
+/* The list of database backups, under the fields that govern it. */
+.settings-db-backups table.settings-backups { margin-top: 20px; }
+
+/* Export & import: the warning sits alone in the body; the buttons in the foot. */
+.settings-bundle .section-body > .notice { margin: 0; }
+.settings-bundle .modal-host { margin-top: 16px; }
+.js .settings-bundle .modal-host { margin: 0; }
+
+/* Administrators: table first, then the add form as a section of its own. */
 .settings-admins td { white-space: nowrap; }
-
-/* Change-password: three fields then the button, on one baseline on desktop. */
-.settings-password .row { margin-bottom: 4px; }
-
-/* Export & import card: the import warning reads as a footnote. */
-.settings-bundle > .card-head { margin-bottom: 12px; }
-.card.settings-bundle > .notice:last-child { margin: 0; }
+.settings-admins .table-wrap { border-bottom: 1px solid var(--border-soft); }
+.settings-admins .admin-who { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; }
+.settings-admins .avatar {
+  width: 24px; height: 24px; flex: none;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-line);
+  color: var(--brand);
+  font-size: 11px; font-weight: 600; text-transform: uppercase;
+}
 
 /* --- popup forms (Export / Import): shared dialog styles live in app.css --- */
 .settings-bundle dialog.modal { width: min(560px, calc(100vw - 32px)); }
 
-@media (max-width: 860px) {
-  .card.settings-storage > form.settings-master { padding: 12px; }
-}
 @media (max-width: 600px) {
-  .settings-bundle > .card-head { flex-direction: column; align-items: stretch; }
-  .settings-bundle > .card-head > .row-buttons .btn { flex: 1 1 0; justify-content: center; }
+  .kv.settings-paths { grid-template-columns: minmax(0, 1fr); }
+  .kv.settings-paths dd { border-top: 0; padding-top: 0; background: var(--surface); }
+  .kv.settings-paths dt { background: transparent; padding-bottom: 2px; }
+  .section-foot .btn { flex: 1 1 auto; }
 }
 
 /* Inline emphasis inside a notice (setup's "Settings → Storage"), not a title line. */
