@@ -48,7 +48,7 @@
       <div class="copies">
         {{range $item.Copies}}
           <div class="copy">
-            <span class="badge {{statusTone .Status}}">{{.Status}}</span>
+            <span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>
             <span>
               <span class="copy-alias">{{.Alias}}</span><span class="dim">{{if .StorageClass}} · {{.StorageClass}}{{end}} · {{bytes .SizeBytes}}</span>
               <span class="where">{{.LocationURL}}</span>

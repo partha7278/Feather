@@ -6,7 +6,21 @@
   </div>
 </div>
 
-<form method="post" action="/settings" class="card flush settings-section">
+<div class="sectioned">
+<nav class="section-nav" aria-label="On this page">
+  <div class="section-nav-inner">
+    <a href="#section-general">General</a>
+    <a href="#section-notifications">Notifications</a>
+    <a href="#section-storage">Storage</a>
+    <a href="#section-disks">Storage space</a>
+    <a href="#section-db-backups">Database backups</a>
+    <a href="#section-bundle">Export &amp; import</a>
+    <a href="#section-password">Your password</a>
+    <a href="#section-admins">Administrators</a>
+  </div>
+</nav>
+<div class="sections">
+<form method="post" action="/settings" class="card flush settings-section" id="section-general">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <section class="form-section">
     <header class="section-head">
@@ -26,7 +40,7 @@
       </div>
     </div>
   </section>
-  <section class="form-section">
+  <section class="form-section" id="section-notifications">
     <header class="section-head">
       <h2>Notifications</h2>
       <p class="hint">Where Feather reports a run that needs attention.</p>
@@ -56,7 +70,7 @@
   </div>
 </form>
 
-<section class="card flush settings-section settings-storage">
+<section class="card flush settings-section settings-storage" id="section-storage">
   <div class="form-section">
     <header class="section-head">
       <h2>Storage</h2>
@@ -69,6 +83,7 @@
         <dt>Master key</dt>
         <dd>{{if .Data.MasterKeyEnv}}FEATHER_MASTER_KEY (environment){{else}}{{.Data.MasterKeyPath}}{{end}}</dd>
         <dt>Host</dt><dd>{{.Data.Host}}</dd>
+        <dt>Version</dt><dd title="Commit {{.Data.Build.Commit}}">{{.Data.Build.Version}}</dd>
       </dl>
       <div class="settings-master-block">
         <div class="notice">
@@ -93,7 +108,53 @@
   </div>
 </section>
 
-<section class="card flush settings-section settings-db-backups">
+<section class="card flush settings-section settings-disks" id="section-disks">
+  <form method="post" action="/settings/storage" id="storageForm" class="form-section">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <header class="section-head">
+      <h2>Storage space</h2>
+      <p class="hint">
+        The disks on this server that Feather writes to: its database, spool files and database
+        backups. S3, Oracle and Google Drive are not included.
+      </p>
+    </header>
+    <div class="section-body">
+      {{range .Data.Disks}}
+      {{$full := .AtLimit $.Data.StorageLimit}}
+      <div class="disk">
+        <div class="disk-head">
+          <strong>{{bytes .Free}} available out of {{bytes .Total}}</strong>
+          <span class="disk-pct{{if $full}} full{{end}}">{{printf "%.1f" .Percent}}% used{{if $full}} — limit reached{{end}}</span>
+        </div>
+        <div class="progress" role="progressbar" aria-valuenow="{{printf "%.0f" .Percent}}" aria-valuemin="0" aria-valuemax="100" aria-label="Storage used on the disk holding {{.Path}}">
+          <div class="progress-bar{{if $full}} full{{end}}" style="width:{{printf "%.1f" .Percent}}%"></div>
+        </div>
+        <p class="hint mono">{{.Path}}</p>
+      </div>
+      {{end}}
+      {{if .Data.DisksError}}
+      <div class="notice">
+        <strong>Some storage could not be measured</strong>
+        {{.Data.DisksError}}
+      </div>
+      {{end}}
+      <div class="field">
+        <label for="storageLimit">Alert when storage is this full (%)</label>
+        <input class="field-narrow" type="number" id="storageLimit" name="storageLimit" value="{{.Data.StorageLimit}}"
+               min="1" max="100" required aria-describedby="storageLimit-hint">
+        <p class="hint" id="storageLimit-hint">
+          {{if .Data.DiscordOn}}Feather posts to Discord when a disk reaches this limit, at most once a day.
+          {{else}}Discord alerts are off. Set FEATHER_DISCORD_WEBHOOK_URL in the environment and restart Feather to turn them on.{{end}}
+        </p>
+      </div>
+    </div>
+  </form>
+  <div class="section-foot">
+    <button class="btn primary" type="submit" form="storageForm">Save changes</button>
+  </div>
+</section>
+
+<section class="card flush settings-section settings-db-backups" id="section-db-backups">
   <form method="post" action="/settings/db-backups" id="dbBackupsForm" class="form-section">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <header class="section-head">
@@ -156,7 +217,7 @@
   </div>
 </section>
 
-<section class="card flush settings-section settings-bundle">
+<section class="card flush settings-section settings-bundle" id="section-bundle">
   <div class="form-section">
     <header class="section-head">
       <h2>Export &amp; import</h2>
@@ -258,14 +319,14 @@
   </div>
 </section>
 
-<section class="card flush settings-section settings-password">
+<section class="card flush settings-section settings-password" id="section-password">
   <form method="post" action="/settings/password" autocomplete="off" id="passwordForm" class="form-section">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <header class="section-head">
       <h2>Your password</h2>
       <p class="hint">At least {{.Data.MinPassword}} characters. Changing it signs out every session for this account, this one included.</p>
     </header>
-    <div class="section-body settings-narrow">
+    <div class="section-body">
       <div class="field">
         <label for="currentPassword">Current password</label>
         <input type="password" id="currentPassword" name="currentPassword" required autocomplete="current-password">
@@ -287,7 +348,7 @@
   </div>
 </section>
 
-<section class="card flush settings-section settings-admins">
+<section class="card flush settings-section settings-admins" id="section-admins">
   <div class="card-head">
     <div><h2>Administrators</h2><p class="hint">Everyone here can change retention configs, including whether data is deleted.</p></div>
   </div>
@@ -298,7 +359,7 @@
       <tbody>
       {{range .Data.Admins}}
         <tr>
-          <td class="first"><span class="admin-who"><span class="avatar" aria-hidden="true">{{slice .Email 0 1}}</span>{{.Email}}</span>{{if eq .ID $.User.ID}} <span class="badge muted">you</span>{{end}}</td>
+          <td class="first"><span class="admin-who"><span class="avatar" aria-hidden="true">{{slice .Email 0 1}}</span>{{.Email}}</span>{{if eq .ID $.User.ID}} <span class="badge muted">You</span>{{end}}</td>
           <td class="small dim">{{datetime .CreatedAt}}</td>
           <td class="small dim">{{since .LastLoginAt}}</td>
           <td class="actions">
@@ -321,7 +382,7 @@
       <h2>Add an administrator</h2>
       <p class="hint">Share the password with them out of band and have them change it.</p>
     </header>
-    <div class="section-body settings-narrow">
+    <div class="section-body">
       <div class="row">
         <div class="field">
           <label for="email">Email address</label>
@@ -339,6 +400,8 @@
     <button class="btn primary" type="submit" form="addAdminForm">Add administrator</button>
   </div>
 </section>
+</div>
+</div>
 {{end}}
 
 {{define "bundle-sections"}}

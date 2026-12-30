@@ -43,9 +43,11 @@ func ParseProjection(raw json.RawMessage) (bson.D, error) {
 // keeps the MongoDB code reading as it always has.
 type Document = source.Document
 
-// Cursor streams matching documents in _id order. Sorting by _id gives a stable
-// traversal that is cheap on every collection (the index always exists) and
-// makes each batch describe a contiguous, resumable id range.
+// Cursor streams matching documents in whatever order the server finds
+// cheapest. It deliberately does not sort by _id: on a large collection that
+// makes the planner walk the whole _id index looking for matches, even when an
+// index on the filtered fields would go straight to them. Nothing downstream
+// needs the order, because documents are deleted by the exact ids archived.
 type Cursor struct {
 	cursor         *mongo.Cursor
 	timestampField string
@@ -53,18 +55,10 @@ type Cursor struct {
 
 func OpenCursor(ctx context.Context, coll *mongo.Collection, filter, projection bson.D, fetchSize int32, timestampField string) (*Cursor, error) {
 	opts := options.Find().
-		SetSort(bson.D{{Key: "_id", Value: 1}}).
 		SetBatchSize(fetchSize).
 		// Archive runs are long; the default 10-minute idle cursor timeout would
 		// kill a run that spends its time uploading rather than reading.
-		SetNoCursorTimeout(true).
-		// The sort is on _id, which every collection indexes, so the planner
-		// normally satisfies it from that index. But a more selective index on
-		// a filtered field can win, and then the sort becomes a blocking stage
-		// bounded by MongoDB's 100 MB in-memory limit — which shows up as a
-		// mysterious mid-run failure on exactly the large collections feather
-		// exists for.
-		SetAllowDiskUse(true)
+		SetNoCursorTimeout(true)
 
 	if projection != nil {
 		// _id is required: it is how the documents get deleted afterwards.
@@ -78,39 +72,36 @@ func OpenCursor(ctx context.Context, coll *mongo.Collection, filter, projection 
 	return &Cursor{cursor: cursor, timestampField: timestampField}, nil
 }
 
-// MaxID reports the largest _id currently matching the filter, and whether
-// there was one at all.
+// MaxID reports the largest _id in the collection, and whether it holds any
+// documents at all.
 //
 // A run reads through a live cursor, not a snapshot, so a document inserted
-// while the run is working — matching the filter, with an _id ahead of where
-// the cursor has reached — is picked up and, if deletion is on, deleted. For
-// ObjectId ids and an "older than 90 days" filter that cannot happen, because
-// new ids sort last and new documents do not match. For custom or UUID ids, a
-// backdated import, or any filter over a mutable field, it can.
+// while the run is working could be picked up and, if deletion is on, deleted.
+// Fencing the run at the largest id present when it started leaves later
+// arrivals to the next run.
 //
-// Fencing the run at the largest id present when it started makes the set it
-// covers well defined: everything that matched at the moment the run began, and
-// nothing that arrived afterwards. Anything newer is simply the next run's
-// work, which is what an operator reading "archives documents older than 90
-// days" already assumes.
-func MaxID(ctx context.Context, coll *mongo.Collection, filter bson.D) (bson.RawValue, bool, error) {
+// The filter is deliberately not applied. Finding the largest *matching* id
+// means walking the _id index backwards until something matches, which for an
+// "older than" filter reads every newer document first. The collection's own
+// maximum is one index lookup, and excludes later arrivals just as well.
+func MaxID(ctx context.Context, coll *mongo.Collection) (bson.RawValue, bool, error) {
 	opts := options.FindOne().
 		SetSort(bson.D{{Key: "_id", Value: -1}}).
 		SetProjection(bson.D{{Key: "_id", Value: 1}})
 
 	var doc bson.Raw
-	err := coll.FindOne(ctx, filter, opts).Decode(&doc)
+	err := coll.FindOne(ctx, bson.D{}, opts).Decode(&doc)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return bson.RawValue{}, false, nil
 	}
 	if err != nil {
-		return bson.RawValue{}, false, fmt.Errorf("finding the highest matching _id in %s.%s: %w",
+		return bson.RawValue{}, false, fmt.Errorf("finding the highest _id in %s.%s: %w",
 			coll.Database().Name(), coll.Name(), err)
 	}
 
 	id, err := doc.LookupErr("_id")
 	if err != nil {
-		return bson.RawValue{}, false, fmt.Errorf("the highest matching document in %s.%s has no _id",
+		return bson.RawValue{}, false, fmt.Errorf("the highest document in %s.%s has no _id",
 			coll.Database().Name(), coll.Name())
 	}
 	// Detached from the document buffer: see archive.copyRawValue for why.
@@ -121,8 +112,12 @@ func MaxID(ctx context.Context, coll *mongo.Collection, filter bson.D) (bson.Raw
 
 // FenceAtID returns the filter with an upper bound on _id added, so a run only
 // sees documents that already existed when it started.
+//
+// The bound is "not greater than" rather than $lte. $lte only matches ids of
+// the same BSON type as the maximum, so in a collection with mixed id types it
+// would silently skip every matching document whose id is of another type.
 func FenceAtID(filter bson.D, maxID bson.RawValue) bson.D {
-	fence := bson.D{{Key: "_id", Value: bson.D{{Key: "$lte", Value: maxID}}}}
+	fence := bson.D{{Key: "_id", Value: bson.D{{Key: "$not", Value: bson.D{{Key: "$gt", Value: maxID}}}}}}
 	if len(filter) == 0 {
 		return fence
 	}

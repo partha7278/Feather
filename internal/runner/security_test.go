@@ -29,12 +29,12 @@ type gatedSource struct {
 	once    sync.Once
 }
 
-func (g *gatedSource) MaxID(ctx context.Context, filter bson.D) (bson.RawValue, bool, error) {
+func (g *gatedSource) MaxID(ctx context.Context) (bson.RawValue, bool, error) {
 	g.once.Do(func() {
 		close(g.entered)
 		<-g.release
 	})
-	return g.fakeSource.MaxID(ctx, filter)
+	return g.fakeSource.MaxID(ctx)
 }
 
 // panickingSource blows up mid-run, standing in for any bug below the runner.

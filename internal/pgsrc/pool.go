@@ -35,8 +35,9 @@ import (
 
 const (
 	connectTimeout = 15 * time.Second
-	// A handful of concurrent jobs, each with one page read or one delete in
-	// flight. Postgres connections are processes; a small VPS should not hold
+	// A handful of concurrent jobs, each with one page read or up to
+	// config.MaxParallelDeletes deletes in flight; a run that finds the pool
+	// busy waits its turn. Postgres connections are processes; a small VPS should not hold
 	// dozens of them open against a shared database.
 	maxConns = 8
 )

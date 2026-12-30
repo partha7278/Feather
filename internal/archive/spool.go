@@ -1,6 +1,8 @@
 package archive
 
 import (
+	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -23,21 +25,22 @@ import (
 //
 // Documents are encoded and compressed as they arrive and never all held in
 // memory, so a batch is bounded by disk rather than RAM. The write path is
-// documents -> Extended JSON line -> compressor -> (file + SHA-256 + byte
-// counter), which means the recorded checksum covers exactly the bytes that get
+// documents -> Extended JSON line -> compressor -> byte counter -> buffer ->
+// (file + SHA-256), which means the recorded checksum covers exactly the bytes that get
 // uploaded and can be compared against the stored object afterwards.
 type Spool struct {
 	path       string
 	file       *os.File
 	compressor io.WriteCloser
+	buffer     *bufio.Writer
 	counter    *countingWriter
 	hasher     hash.Hash
 
 	docCount int64
 	rawBytes int64
 	ids      []bson.RawValue
-	minID    string
-	maxID    string
+	minID    bson.RawValue
+	maxID    bson.RawValue
 	minTS    *time.Time
 	maxTS    *time.Time
 
@@ -45,6 +48,10 @@ type Spool struct {
 	closed bool
 	result *Result
 }
+
+// spoolBufferSize is how much compressed output is gathered before it is
+// written to disk. One buffer per running job.
+const spoolBufferSize = 256 << 10
 
 // Result is the finished description of a spooled file.
 type Result struct {
@@ -77,7 +84,10 @@ func NewSpool(dir, namePrefix string, comp config.Compression) (*Spool, error) {
 		hasher: sha256.New(),
 		codec:  comp.Codec,
 	}
-	spool.counter = &countingWriter{w: io.MultiWriter(file, spool.hasher)}
+	// The gzip writer emits its output a few hundred bytes at a time, and
+	// unbuffered each of those was its own write(2).
+	spool.buffer = bufio.NewWriterSize(io.MultiWriter(file, spool.hasher), spoolBufferSize)
+	spool.counter = &countingWriter{w: spool.buffer}
 
 	switch comp.Codec {
 	case config.CodecZstd:
@@ -133,13 +143,19 @@ func (s *Spool) Add(doc mongox.Document) error {
 	// id list lives — turning a spool bounded by disk into one bounded by RAM,
 	// at up to batch.maxBytes per concurrent job. An _id is a few dozen bytes;
 	// the document it came in with can be megabytes.
-	s.ids = append(s.ids, copyRawValue(doc.ID))
+	id := copyRawValue(doc.ID)
+	s.ids = append(s.ids, id)
 
-	idText := formatID(doc.ID)
-	if s.minID == "" {
-		s.minID = idText
+	// MongoDB documents arrive in no particular order, so the range has to be
+	// compared for. PostgreSQL rows arrive sorted by the database's own
+	// collation, which a comparison here could disagree with.
+	sorted := doc.Line != nil
+	if s.docCount == 1 || (!sorted && idLess(id, s.minID)) {
+		s.minID = id
 	}
-	s.maxID = idText
+	if s.docCount == 1 || sorted || !idLess(id, s.maxID) {
+		s.maxID = id
+	}
 
 	if doc.TS != nil {
 		if s.minTS == nil || doc.TS.Before(*s.minTS) {
@@ -172,6 +188,12 @@ func (s *Spool) Finish(fileName string) (*Result, error) {
 	if err := s.compressor.Close(); err != nil {
 		return nil, fmt.Errorf("flushing compressor: %w", err)
 	}
+	// Before the checksum is read as well as before the sync: the hash sits
+	// behind the buffer too, so it covers only what has been flushed. A full
+	// disk may first show up here.
+	if err := s.buffer.Flush(); err != nil {
+		return nil, fmt.Errorf("writing to spool file: %w", err)
+	}
 	// The file is about to be read back and uploaded; make sure the bytes are
 	// actually on disk and not only in the page cache.
 	if err := s.file.Sync(); err != nil {
@@ -188,8 +210,8 @@ func (s *Spool) Finish(fileName string) (*Result, error) {
 		BytesRaw:        s.rawBytes,
 		BytesCompressed: s.counter.n,
 		SHA256:          hex.EncodeToString(s.hasher.Sum(nil)),
-		MinID:           s.minID,
-		MaxID:           s.maxID,
+		MinID:           s.formatBound(s.minID),
+		MaxID:           s.formatBound(s.maxID),
 		MinTS:           s.minTS,
 		MaxTS:           s.maxTS,
 	}
@@ -279,6 +301,32 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 	n, err := c.w.Write(p)
 	c.n += int64(n)
 	return n, err
+}
+
+// formatBound renders one end of the id range, or nothing for an empty spool.
+func (s *Spool) formatBound(id bson.RawValue) string {
+	if s.docCount == 0 {
+		return ""
+	}
+	return formatID(id)
+}
+
+// idLess orders two ids of the same kind. Kinds it does not know, and mixed
+// ones, are never less, which leaves the range in arrival order.
+func idLess(a, b bson.RawValue) bool {
+	if x, ok := a.ObjectIDOK(); ok {
+		y, ok := b.ObjectIDOK()
+		return ok && bytes.Compare(x[:], y[:]) < 0
+	}
+	if x, ok := a.StringValueOK(); ok {
+		y, ok := b.StringValueOK()
+		return ok && x < y
+	}
+	if x, ok := a.AsInt64OK(); ok {
+		y, ok := b.AsInt64OK()
+		return ok && x < y
+	}
+	return false
 }
 
 // formatID renders an _id for the catalogue. ObjectIds get their familiar hex

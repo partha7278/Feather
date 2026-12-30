@@ -41,6 +41,33 @@ sudo make install       # -> /usr/local/bin/feather
 
 Or with Docker: `docker build -t feather .`
 
+### Persistent storage with Docker
+
+Everything Feather keeps — its database, master key and spool — lives under
+`/var/lib/feather` in the container. Give that path a named volume, or every
+new container starts empty:
+
+```bash
+docker compose up -d                       # uses the bundled docker-compose.yml
+# or
+docker run -d --name feather -p 8477:8477 \
+  -v feather-data:/var/lib/feather feather
+```
+
+The volume survives `docker compose down`, `docker rm` and image upgrades.
+Only `docker compose down -v` or `docker volume rm` deletes it. Compose names
+it after the project (`feather_feather-data` by default; hosting platforms such
+as Coolify add their own prefix); `docker volume ls` shows the real name.
+
+To use a host directory instead, it must be writable by the container user
+(uid 10001):
+
+```bash
+sudo mkdir -p /srv/feather && sudo chown 10001:10001 /srv/feather
+docker run -d --name feather -p 8477:8477 \
+  -v /srv/feather:/var/lib/feather feather
+```
+
 ## Start
 
 ```bash
@@ -77,8 +104,8 @@ journalctl -u feather -f
 
 ## Configuration that stays in the environment
 
-Only process-level settings — see `.env.example`. There are no credentials in
-it: those live in the database.
+Only process-level settings — see `.env.example`. Account credentials are not
+among them: those live in the database.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -87,6 +114,7 @@ it: those live in the database.
 | `FEATHER_MASTER_KEY` | — | Encryption key as 64 hex characters; generated into a file if unset |
 | `FEATHER_BASE_URL` | — | The externally visible URL behind a proxy; also builds the Google Drive redirect URI |
 | `FEATHER_MAX_CONCURRENT_JOBS` | `2` | How many jobs may archive at once |
+| `FEATHER_DISCORD_WEBHOOK_URL` | — | Discord webhook for the daily storage alert; unset turns the alert off |
 | `LOG_LEVEL`, `LOG_JSON` | `info`, `true` | Logging |
 
 ### The master key
@@ -227,6 +255,12 @@ a retry after a failure leaves the previous attempt's objects intact.
 alone. On, once every destination has the file and each copy has been read back
 and checked, the batch is deleted from MongoDB. It is togglable on its own from
 the config list, without editing anything else.
+
+Records are deleted in chunks of `deleteBatchSize` (default 5000), with
+`parallelDeletes` chunks running at once (default 4, at most 8). More can finish
+sooner when the server is waiting on its disk, at the cost of more load on the
+primary and possibly replication lag; set it to 1 to be gentlest. A PostgreSQL
+table with a foreign key to itself is always deleted one chunk at a time.
 
 **Schedule** — either an interval or a cron expression:
 
@@ -626,6 +660,16 @@ when a run fails. Credentials are stripped from the message on the way out, dry
 runs never notify, and a webhook that is down or slow is logged and ignored —
 the thing that reports outages must not be able to cause them. Tick *notify on
 success* if you would rather have a heartbeat than silence.
+
+**Storage alert.** Settings → *Storage space* shows how much is free on each disk
+Feather writes to — the ones holding its database, its spool files and its own
+database backups — and sets the limit, 80% by default. Set
+`FEATHER_DISCORD_WEBHOOK_URL` in the environment and restart, and Feather posts to
+that Discord channel when a disk reaches the limit. It looks every hour, and
+again when the limit is saved, but sends at most one message a day, repeating
+daily until space is freed; a message Discord did not accept is retried an hour
+later. This measures the server's own disks, not the S3, Oracle or Google Drive
+destinations.
 
 ## Notes
 

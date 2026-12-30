@@ -134,6 +134,8 @@ type Retention struct {
 	DeleteAfterArchive bool  `json:"deleteAfterArchive"`
 	VerifyBeforeDelete *bool `json:"verifyBeforeDelete"`
 	DeleteBatchSize    int   `json:"deleteBatchSize"`
+	// ParallelDeletes is how many delete statements run at once.
+	ParallelDeletes int `json:"parallelDeletes,omitempty"`
 }
 
 type Schedule struct {
@@ -165,8 +167,13 @@ const (
 	// The batch limits default high enough that a run writes one file: a
 	// run's documents end up in a single archive at a single URL. Lower them
 	// to split a large run across several files.
-	DefaultBatchMaxDocs  = 10_000_000
-	DefaultBatchMaxBytes = ByteSize(20 << 30)
+	DefaultBatchMaxDocs  = 9_900_000
+	DefaultBatchMaxBytes = ByteSize(50 << 30)
+
+	// Kept small because the server is usually a production primary with other
+	// work to do. The maximum is the size of the PostgreSQL connection pool.
+	DefaultParallelDeletes = 4
+	MaxParallelDeletes     = 8
 )
 
 // IsEnabled reports whether the daemon should schedule this job. Absent means
@@ -238,6 +245,9 @@ func (c *JobConfig) applyDefaults() {
 	}
 	if c.Retention.DeleteBatchSize <= 0 {
 		c.Retention.DeleteBatchSize = 5000
+	}
+	if c.Retention.ParallelDeletes <= 0 {
+		c.Retention.ParallelDeletes = DefaultParallelDeletes
 	}
 	if c.Schedule.Timezone == "" {
 		c.Schedule.Timezone = "UTC"
@@ -359,6 +369,10 @@ func (c *JobConfig) Prepare() error {
 		seen[alias] = true
 	}
 
+	if c.Retention.ParallelDeletes > MaxParallelDeletes {
+		return fmt.Errorf("retention.parallelDeletes %d is out of range (1-%d)", c.Retention.ParallelDeletes, MaxParallelDeletes)
+	}
+
 	if err := ValidateKeyTemplate(c.Output.KeyTemplate); err != nil {
 		return fmt.Errorf("output.keyTemplate: %w", err)
 	}
@@ -478,7 +492,13 @@ func (s *Schedule) resolve() error {
 // the fingerprint of the config it ran, so a change to a job can be tied to the
 // runs that happened before and after it.
 func (c *JobConfig) ComputeSHA() string {
-	encoded, err := json.Marshal(c)
+	// Left out at its default, so a config that predates the setting keeps the
+	// fingerprint its past runs were recorded with.
+	fingerprinted := *c
+	if fingerprinted.Retention.ParallelDeletes == DefaultParallelDeletes {
+		fingerprinted.Retention.ParallelDeletes = 0
+	}
+	encoded, err := json.Marshal(&fingerprinted)
 	if err != nil {
 		return ""
 	}

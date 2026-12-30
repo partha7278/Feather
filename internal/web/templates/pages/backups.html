@@ -59,7 +59,7 @@
                 <div class="copies">
                   {{range .Copies}}
                     <div class="copy">
-                      <span class="badge {{statusTone .Status}}">{{.Status}}</span>
+                      <span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>
                       <span>
                         <span class="copy-alias">{{.Alias}}</span><span class="dim">{{if .StorageClass}} · {{.StorageClass}}{{end}} · {{bytes .SizeBytes}}</span>
                         <span class="where">{{.LocationURL}}</span>
@@ -92,23 +92,26 @@
           </td>
           <td class="nowrap" data-label="Source">
             {{if .DeletedFromSource}}
-              <span class="badge warn">deleted</span>
+              <span class="badge warn">Deleted</span>
               <div class="dim small">{{if ne .DeletedCount .DocCount}}{{number .DeletedCount}} docs · {{end}}{{date .DeletedAt}}</div>
             {{else}}
-              <span class="badge muted">kept</span>
+              <span class="badge muted">Kept</span>
             {{end}}
           </td>
           <td class="actions">
-            <a class="btn small icon-only" href="/runs/{{.RunID}}" title="Run details" aria-label="Run details for {{.FileName}}">{{template "icon-activity"}}</a>
             {{if .Copies}}
-              {{if .IsPostgres}}
-              <a class="btn small icon-only" href="/backups/{{.ID}}/download" title="Download ({{.Codec}}-compressed NDJSON, one row_to_json row per line — feather restore {{.ID}} puts it back)" aria-label="Download {{.FileName}}">{{template "icon-download"}}</a>
-              {{else}}
-              <a class="btn small icon-only" href="/backups/{{.ID}}/download" title="Download ({{.Codec}}-compressed NDJSON — mongoimport reads it after decompressing)" aria-label="Download {{.FileName}}">{{template "icon-download"}}</a>
-              <a class="btn small icon-only" href="/imports/new?archive={{.ID}}" title="Import into MongoDB" aria-label="Import {{.FileName}} into MongoDB">{{template "icon-upload"}}</a>
-              {{end}}
-              <a class="btn small icon-only" href="/backups/{{.ID}}/rename" title="Rename" aria-label="Rename {{.FileName}}">{{template "icon-pencil"}}</a>
+            <a class="btn small icon-only" href="/backups/{{.ID}}/download" title="{{if .IsPostgres}}Download ({{.Codec}}-compressed NDJSON, one row_to_json row per line — feather restore {{.ID}} puts it back){{else}}Download ({{.Codec}}-compressed NDJSON — mongoimport reads it after decompressing){{end}}" aria-label="Download {{.FileName}}">{{template "icon-download"}}</a>
             {{end}}
+            <details class="row-menu">
+              <summary class="btn small ghost icon-only" aria-label="More actions for {{.FileName}}" title="More actions">{{template "icon-more"}}</summary>
+              <div class="menu" role="menu">
+                <a class="menu-item" href="/runs/{{.RunID}}" role="menuitem">{{template "icon-activity"}}Run details</a>
+                {{if .Copies}}
+                {{if not .IsPostgres}}<a class="menu-item" href="/imports/new?archive={{.ID}}" role="menuitem">{{template "icon-upload"}}Import into MongoDB</a>{{end}}
+                <a class="menu-item" href="/backups/{{.ID}}/rename" role="menuitem">{{template "icon-pencil"}}Rename</a>
+                {{end}}
+              </div>
+            </details>
           </td>
         </tr>
       {{end}}

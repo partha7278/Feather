@@ -226,6 +226,10 @@ type Env struct {
 	TrustedProxies string
 
 	MaxConcurrentJobs int
+
+	// DiscordWebhookURL receives the daily storage alert. Empty turns the
+	// alert off. It is a credential: anyone holding it can post to the channel.
+	DiscordWebhookURL string
 }
 
 // LoadEnv reads .env (if present) and materialises the process settings. A
@@ -254,6 +258,7 @@ func LoadEnv(envFile string) (*Env, error) {
 		BaseURL:           strings.TrimSuffix(getString("FEATHER_BASE_URL", ""), "/"),
 		TrustedProxies:    getString("FEATHER_TRUSTED_PROXIES", ""),
 		MaxConcurrentJobs: getInt("FEATHER_MAX_CONCURRENT_JOBS", 2),
+		DiscordWebhookURL: getString("FEATHER_DISCORD_WEBHOOK_URL", ""),
 	}
 
 	if env.MaxConcurrentJobs < 1 {

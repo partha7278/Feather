@@ -18,7 +18,7 @@
    location below in faint mono, broken anywhere so a long key fills its lines
    instead of breaking at every hyphen. */
 .copy { align-items: flex-start; }
-.copy > .badge { min-width: 72px; }
+.copy > .status { min-width: 84px; font-size: 12px; line-height: 18px; }
 .copy-alias { font-weight: 500; color: var(--text); }
 .copy .where {
   margin-top: 2px;
@@ -37,7 +37,6 @@
 .runs-table td.num.deleted { color: var(--warn); }
 .runs-table .row-error { max-width: 36ch; }
 .runs-table tr.has-error > td { vertical-align: top; }
-.runs-table tr.has-error > td:not(.first) { padding-top: 11px; }
 
 /* --- run detail ----------------------------------------------------------- */
 
@@ -99,7 +98,13 @@
 
 /* --- backups -------------------------------------------------------------- */
 
-.backups-table td.first { min-width: 300px; }
+.backups-table td.first { min-width: 336px; }
+@media (max-width: 1320px) { .backups-table td.first { min-width: 300px; } }
+/* A long namespace wraps, so it cannot push the table wider than its card. */
+.backups-table td[data-label="Config"] .dim { white-space: normal; overflow-wrap: anywhere; }
+/* On a phone the actions cells are layered; an open menu goes over the rows
+   below it. */
+.backups-table td.actions:has(> .row-menu[open]) { z-index: 31; }
 .file-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-top: 2px; }
 .file-meta details.copies-details { margin-top: 0; }
 .file-meta details.copies-details > summary { color: var(--brand); }
@@ -176,7 +181,6 @@
   /* The file tables use the shared stacked rows (table.stack in app.css). */
   table.stack .file-name { white-space: normal; }
   .table-wrap table.stack.files-table td.seq, .table-wrap table.stack.files-table td.seq:first-child { display: none; }
-  table.stack .copy > .badge { min-width: 0; }
   .backups-table td[data-label="Data range"] div { display: inline; }
   table.stack.files-table tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
@@ -197,7 +201,7 @@
 
 /* Stages of an in-flight run's current batch. */
 .run-steps { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.run-step { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--text-dim); min-width: 0; }
+.run-step { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-dim); min-width: 0; }
 .run-step-mark { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 999px; border: 1.5px solid var(--border); display: grid; place-items: center; }
 .run-step-mark svg { width: 12px; height: 12px; }
 .run-step-text { display: flex; flex-direction: column; min-width: 0; }

@@ -7,7 +7,7 @@
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href="/postgres">PostgreSQL</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">{{if $isNew}}New PostgreSQL account{{else}}{{$s.Alias}}{{end}}</span>
     </nav>
-    <h1>{{if $isNew}}Add a PostgreSQL account{{else}}{{$s.Alias}}{{if not $s.Enabled}} <span class="badge muted">disabled</span>{{end}}{{end}}</h1>
+    <h1>{{if $isNew}}Add a PostgreSQL account{{else}}{{$s.Alias}}{{if not $s.Enabled}} <span class="badge muted">Disabled</span>{{end}}{{end}}</h1>
     <p>{{if $isNew}}The database Feather reads tables from, and deletes rows from when a config says so.{{else}}Changes apply to every config that reads from it.{{end}}</p>
   </div>
   {{if not $isNew}}
@@ -33,7 +33,7 @@
     <div class="field">
       <div class="acct-label-row">
         <label for="dsn">{{if $isNew}}Connection string{{else}}Replace connection string{{end}}</label>
-        {{if not $isNew}}<span class="badge good">stored</span>{{end}}
+        {{if not $isNew}}<span class="badge good">Stored</span>{{end}}
       </div>
       {{if not $isNew}}
       <div class="acct-stored" id="dsn-current">

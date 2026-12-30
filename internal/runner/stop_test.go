@@ -22,7 +22,7 @@ type blockingSource struct {
 	entered chan struct{}
 }
 
-func (b *blockingSource) MaxID(ctx context.Context, _ bson.D) (bson.RawValue, bool, error) {
+func (b *blockingSource) MaxID(ctx context.Context) (bson.RawValue, bool, error) {
 	close(b.entered)
 	<-ctx.Done()
 	return bson.RawValue{}, false, ctx.Err()

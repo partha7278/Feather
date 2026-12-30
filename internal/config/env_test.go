@@ -14,7 +14,7 @@ var envKeys = []string{
 	"FEATHER_ENV", "LOG_LEVEL", "LOG_JSON", "FEATHER_DATA_DIR", "FEATHER_DB",
 	"FEATHER_MASTER_KEY_FILE", "FEATHER_MASTER_KEY", "FEATHER_SPOOL_DIR",
 	"FEATHER_HTTP_ADDR", "FEATHER_BASE_URL", "FEATHER_TRUSTED_PROXIES",
-	"FEATHER_MAX_CONCURRENT_JOBS",
+	"FEATHER_MAX_CONCURRENT_JOBS", "FEATHER_DISCORD_WEBHOOK_URL",
 }
 
 // unsetEnv removes a variable for the duration of the test and restores it
@@ -57,6 +57,7 @@ func TestLoadEnvFallsBackToWorkingDefaults(t *testing.T) {
 		{"HTTPAddr", env.HTTPAddr, "127.0.0.1:8477"},
 		{"BaseURL", env.BaseURL, ""},
 		{"TrustedProxies", env.TrustedProxies, ""},
+		{"DiscordWebhookURL", env.DiscordWebhookURL, ""},
 	}
 	for _, c := range checks {
 		if c.got != c.want {

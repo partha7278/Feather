@@ -241,6 +241,38 @@ func TestBoolMeta(t *testing.T) {
 	}
 }
 
+func TestTheStorageLimitIsSetInSettings(t *testing.T) {
+	server := testServer(t)
+	createAdmin(t, server)
+	session := signIn(t, server)
+	ctx := context.Background()
+
+	page := get(t, server, "/settings", session).Body.String()
+	for _, want := range []string{" available out of ", `name="storageLimit" value="80"`, "Discord alerts are off"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the settings page does not show %q", want)
+		}
+	}
+
+	response := post(t, server, "/settings/storage", url.Values{"storageLimit": {"65"}}, session)
+	assertRedirect(t, response, "/settings")
+	if kind := flashKind(response); kind != "ok" {
+		t.Errorf("flash kind %q, want ok", kind)
+	}
+	for _, bad := range []string{"0", "101", "-5", "", "most"} {
+		response := post(t, server, "/settings/storage", url.Values{"storageLimit": {bad}}, session)
+		if kind := flashKind(response); kind != "error" {
+			t.Errorf("limit %q: flash kind %q, want error", bad, kind)
+		}
+	}
+	if limit, err := server.app.StorageAlertPercent(ctx); err != nil || limit != 65 {
+		t.Errorf("limit is %d (%v), want 65", limit, err)
+	}
+	if page := get(t, server, "/settings", session).Body.String(); !strings.Contains(page, `name="storageLimit" value="65"`) {
+		t.Error("the settings page does not show the saved limit")
+	}
+}
+
 func TestSavingDatabaseBackupSettingsTakesTodaysBackup(t *testing.T) {
 	server := testServer(t)
 	createAdmin(t, server)

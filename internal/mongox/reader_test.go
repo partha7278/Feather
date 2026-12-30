@@ -41,12 +41,15 @@ func TestFenceAtIDBoundsTheRun(t *testing.T) {
 	})
 
 	t.Run("the bound is inclusive", func(t *testing.T) {
-		// $lte, not $lt: the document holding the maximum id matched when the
+		// Not greater than, rather than less than: the document holding the maximum id matched when the
 		// run started and belongs to this run, not the next one.
 		fenced := FenceAtID(bson.D{}, maxID)
 		clause, ok := fenced[0].Value.(bson.D)
-		if !ok || len(clause) != 1 || clause[0].Key != "$lte" {
-			t.Fatalf("the id bound is %v, want $lte", fenced[0].Value)
+		if !ok || len(clause) != 1 || clause[0].Key != "$not" {
+			t.Fatalf("the id bound is %v, want $not", fenced[0].Value)
+		}
+		if inner, ok := clause[0].Value.(bson.D); !ok || len(inner) != 1 || inner[0].Key != "$gt" {
+			t.Fatalf("the id bound is %v, want $not $gt", fenced[0].Value)
 		}
 	})
 }

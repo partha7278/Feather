@@ -22,19 +22,19 @@ import (
 //
 // It is deliberately narrow: four operations, the ones a retention run performs.
 type Source interface {
-	// MaxID is the largest _id matching the filter at this instant, used to
-	// fence the run to a reproducible set of documents.
-	MaxID(ctx context.Context, filter bson.D) (bson.RawValue, bool, error)
+	// MaxID is the largest _id in the collection at this instant, used to fence
+	// the run off from documents written after it started.
+	MaxID(ctx context.Context) (bson.RawValue, bool, error)
 
 	// Count is how many documents the filter matches.
 	Count(ctx context.Context, filter bson.D) (int64, error)
 
-	// OpenCursor streams matching documents in _id order.
+	// OpenCursor streams matching documents, in no particular order.
 	OpenCursor(ctx context.Context, filter, projection bson.D, fetchSize int32, timestampField string) (Stream, error)
 
 	// DeleteByIDs removes documents by id, re-applying the filter so a document
 	// that stopped matching is left alone.
-	DeleteByIDs(ctx context.Context, log *slog.Logger, filter bson.D, ids []bson.RawValue, chunkSize int) (int64, error)
+	DeleteByIDs(ctx context.Context, log *slog.Logger, filter bson.D, ids []bson.RawValue, chunkSize, parallel int) (int64, error)
 }
 
 // Stream is an open cursor over matching documents.
@@ -50,8 +50,8 @@ func NewSource(coll *mongo.Collection) *CollectionSource {
 	return &CollectionSource{coll: coll}
 }
 
-func (c *CollectionSource) MaxID(ctx context.Context, filter bson.D) (bson.RawValue, bool, error) {
-	return MaxID(ctx, c.coll, filter)
+func (c *CollectionSource) MaxID(ctx context.Context) (bson.RawValue, bool, error) {
+	return MaxID(ctx, c.coll)
 }
 
 func (c *CollectionSource) Count(ctx context.Context, filter bson.D) (int64, error) {
@@ -62,45 +62,52 @@ func (c *CollectionSource) OpenCursor(ctx context.Context, filter, projection bs
 	return OpenCursor(ctx, c.coll, filter, projection, fetchSize, timestampField)
 }
 
-func (c *CollectionSource) DeleteByIDs(ctx context.Context, log *slog.Logger, filter bson.D, ids []bson.RawValue, chunkSize int) (int64, error) {
-	return DeleteByIDs(ctx, log, c.coll, filter, ids, chunkSize)
+func (c *CollectionSource) DeleteByIDs(ctx context.Context, log *slog.Logger, filter bson.D, ids []bson.RawValue, chunkSize, parallel int) (int64, error) {
+	return DeleteByIDs(ctx, log, c.coll, filter, ids, chunkSize, parallel)
 }
 
 // Bound is a Source with one run's filter applied: the adapter from the
 // collection-shaped surface above to the engine-neutral source.Source the
 // runner drives.
 type Bound struct {
-	src            Source
-	filter         bson.D
+	src    Source
+	filter bson.D
+	// fenced is filter plus the _id bound. Everything that reads or deletes
+	// documents uses it; only Count uses the bare filter.
+	fenced         bson.D
 	projection     bson.D
 	timestampField string
 }
 
 // Bind applies a resolved filter and projection to a collection for one run.
 func Bind(src Source, filter, projection bson.D, timestampField string) *Bound {
-	return &Bound{src: src, filter: filter, projection: projection, timestampField: timestampField}
+	return &Bound{src: src, filter: filter, fenced: filter, projection: projection, timestampField: timestampField}
 }
 
 var _ source.Source = (*Bound)(nil)
 
 // Fence narrows the filter to the _ids that exist now. See MaxID.
 func (b *Bound) Fence(ctx context.Context) (bool, error) {
-	maxID, found, err := b.src.MaxID(ctx, b.filter)
+	maxID, found, err := b.src.MaxID(ctx)
 	if err != nil || !found {
 		return false, err
 	}
-	b.filter = FenceAtID(b.filter, maxID)
+	b.fenced = FenceAtID(b.filter, maxID)
 	return true, nil
 }
 
+// Count uses the filter without the fence. The fence is on _id, which an index
+// on the filtered fields does not hold, so including it would make the server
+// fetch every matching document instead of counting index keys. The count is for
+// progress and for skipping empty runs, so including a few late arrivals is fine.
 func (b *Bound) Count(ctx context.Context) (int64, error) {
 	return b.src.Count(ctx, b.filter)
 }
 
 func (b *Bound) OpenCursor(ctx context.Context, fetchSize int32) (source.Stream, error) {
-	return b.src.OpenCursor(ctx, b.filter, b.projection, fetchSize, b.timestampField)
+	return b.src.OpenCursor(ctx, b.fenced, b.projection, fetchSize, b.timestampField)
 }
 
-func (b *Bound) DeleteByIDs(ctx context.Context, log *slog.Logger, ids []bson.RawValue, chunkSize int) (int64, error) {
-	return b.src.DeleteByIDs(ctx, log, b.filter, ids, chunkSize)
+func (b *Bound) DeleteByIDs(ctx context.Context, log *slog.Logger, ids []bson.RawValue, chunkSize, parallel int) (int64, error) {
+	return b.src.DeleteByIDs(ctx, log, b.fenced, ids, chunkSize, parallel)
 }

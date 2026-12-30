@@ -129,7 +129,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /livez", s.handleLive)
 	mux.HandleFunc("GET /readyz", s.handleReady)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
-	mux.Handle("GET /static/", http.FileServerFS(staticFS))
+	mux.Handle("GET /static/", http.HandlerFunc(s.handleStatic))
 	mux.HandleFunc("GET /setup", s.handleSetupForm)
 	mux.HandleFunc("POST /setup", s.handleSetupSubmit)
 	mux.HandleFunc("GET /login", s.handleLoginForm)
@@ -201,6 +201,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /settings/password", s.guard(s.handlePasswordChange))
 	mux.HandleFunc("POST /settings/admins", s.guard(s.handleAdminCreate))
 	mux.HandleFunc("POST /settings/admins/{id}/delete", s.guard(s.handleAdminDelete))
+	mux.HandleFunc("POST /settings/storage", s.guard(s.handleStorageAlertSave))
 	mux.HandleFunc("POST /settings/db-backups", s.guard(s.handleSelfBackupSave))
 	mux.HandleFunc("POST /settings/db-backups/run", s.guard(s.handleSelfBackupRun))
 	mux.HandleFunc("POST /settings/master-key", s.guard(s.handleMasterKeyDownload))
@@ -209,7 +210,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/collections", s.guard(s.handleAPICollections))
 
-	return s.recoverPanics(s.securityHeaders(s.limitRequestBody(s.logRequests(s.setupGate(mux)))))
+	return s.recoverPanics(s.securityHeaders(s.limitRequestBody(s.logRequests(s.setupGate(s.unmatchedPages(mux))))))
 }
 
 // maxFormBytes bounds an ordinary form post. The largest legitimate one is a
@@ -270,14 +271,6 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		// TLS to fall back on.
 		if s.secure {
 			header.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-		}
-
-		// Embedded assets are content-addressed by release, not by URL, so a
-		// long cache would serve last version's CSS after an upgrade. An hour
-		// is enough to stop the refetch-per-page-load that no headers at all
-		// produced, and short enough that an upgrade settles quickly.
-		if strings.HasPrefix(r.URL.Path, "/static/") {
-			header.Set("Cache-Control", "public, max-age=3600")
 		}
 
 		next.ServeHTTP(w, r)

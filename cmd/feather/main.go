@@ -272,6 +272,7 @@ func runServe(ctx context.Context, env *config.Env, log *slog.Logger, secureCook
 
 	a.StartHousekeeping(ctx)
 	a.StartSelfBackup(ctx)
+	a.StartStorageAlert(ctx)
 	a.Scheduler.Start()
 	defer func() {
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
@@ -310,6 +311,7 @@ func runDaemon(ctx context.Context, env *config.Env, log *slog.Logger) error {
 
 	a.StartHousekeeping(ctx)
 	a.StartSelfBackup(ctx)
+	a.StartStorageAlert(ctx)
 	a.Scheduler.Start()
 	log.Info("feather daemon started", "version", buildinfo.Version(), "commit", buildinfo.Get().Commit,
 		"max_concurrent", a.MaxConcurrentJobs(ctx))

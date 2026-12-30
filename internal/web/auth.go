@@ -84,9 +84,9 @@ func (s *Server) csrfFailed(w http.ResponseWriter, r *http.Request) {
 	s.log.Warn("rejected a POST with a bad or missing CSRF token",
 		"path", r.URL.Path, "ip", s.clientIP(r), "user", currentUserEmail(r))
 
-	w.WriteHeader(http.StatusForbidden)
 	s.render(w, r, "error", pageData{
-		Title: "That form had expired",
+		Title:  "That form had expired",
+		Status: http.StatusForbidden,
 		Data: map[string]any{
 			"Heading": "That form had expired",
 			"Message": "This usually means the page was left open for a long time, or you signed in " +

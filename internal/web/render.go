@@ -60,6 +60,10 @@ type pageData struct {
 	// Theme is "light", "dark", or "" to follow the operating system.
 	Theme string
 	Now   time.Time
+	// Status is the response code; zero means 200. It is set here rather than
+	// with WriteHeader before render, which would send the response before the
+	// headers and cookies render adds to it.
+	Status int
 	// Refresh, in seconds, makes the page reload itself. Set only while there
 	// is something changing to watch — a run in flight — so that pages sitting
 	// open do not poll the database forever.
@@ -75,7 +79,7 @@ type flash struct {
 func (s *Server) render(w http.ResponseWriter, r *http.Request, page string, data pageData) {
 	tmpl, ok := s.templates.pages[page]
 	if !ok {
-		s.serverError(w, r, fmt.Errorf("no template named %q", page))
+		s.renderFailed(w, r, fmt.Errorf("no template named %q", page))
 		return
 	}
 
@@ -104,7 +108,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, page string, dat
 	// otherwise leave a broken page with a 200 already sent.
 	var buffer bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&buffer, "layout.html", data); err != nil {
-		s.serverError(w, r, err)
+		s.renderFailed(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -115,16 +119,18 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, page string, dat
 	// The security headers themselves are set by securityHeaders for every
 	// response, not just this one — a 500, a 404 or a static asset needs them
 	// just as much, and previously none of them had any.
+	if data.Status != 0 {
+		w.WriteHeader(data.Status)
+	}
 	_, _ = buffer.WriteTo(w)
 }
 
-func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) {
-	s.log.Error("request failed", "path", r.URL.Path, "error", err)
-	http.Error(w, "Something went wrong. Check the Feather log for details.", http.StatusInternalServerError)
-}
-
-func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
-	http.Error(w, "Not found.", http.StatusNotFound)
+// renderFailed answers in plain text when a page could not be rendered. It
+// must not go through serverError, whose own page is rendered the same way and
+// could fail the same way.
+func (s *Server) renderFailed(w http.ResponseWriter, r *http.Request, err error) {
+	s.log.Error("could not render page", "path", r.URL.Path, "error", err)
+	http.Error(w, serverErrorText, http.StatusInternalServerError)
 }
 
 // notFoundOrError picks the status an id lookup deserves.
@@ -227,6 +233,8 @@ var templateFuncs = template.FuncMap{
 	"duration":    humanDuration,
 	"yesNo":       func(v bool) string { return map[bool]string{true: "yes", false: "no"}[v] },
 	"statusTone":  statusTone,
+	"statusLabel": statusLabel,
+	"asset":       assetURL,
 	"phaseLabel":  phaseLabel,
 	"lower":       strings.ToLower,
 	"auditLabel":  auditLabel,
@@ -323,9 +331,27 @@ func humanSince(t any) string {
 
 	elapsed := time.Since(at)
 	if elapsed < 0 {
-		return "in " + humanDuration(-elapsed)
+		return "in " + roughDuration(-elapsed)
 	}
-	return humanDuration(elapsed) + " ago"
+	if elapsed < time.Minute {
+		return "just now"
+	}
+	return roughDuration(elapsed) + " ago"
+}
+
+// roughDuration names only the largest unit. How long ago something happened
+// is read at a glance; humanDuration is for how long something took.
+func roughDuration(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return "less than a minute"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	default:
+		return fmt.Sprintf("%dd", int(d.Hours())/24)
+	}
 }
 
 func humanDuration(d time.Duration) string {
@@ -358,6 +384,15 @@ func statusTone(status any) string {
 	default:
 		return "muted"
 	}
+}
+
+// statusLabel is a status as a badge shows it: "dry_run" reads "Dry run".
+func statusLabel(status any) string {
+	text := strings.ReplaceAll(fmt.Sprint(status), "_", " ")
+	if text == "" {
+		return ""
+	}
+	return strings.ToUpper(text[:1]) + text[1:]
 }
 
 func prettyJSON(raw any) string {

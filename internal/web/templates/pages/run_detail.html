@@ -7,7 +7,7 @@
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href="/runs">Runs</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">{{$run.ConfigName}}</span>
     </nav>
-    <h1>{{$run.ConfigName}} {{if eq (print $run.Status) "dry_run"}}<span class="badge muted">dry run</span>{{else}}<span class="badge {{statusTone $run.Status}}">{{$run.Status}}</span>{{end}}</h1>
+    <h1>{{$run.ConfigName}} {{if eq (print $run.Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone $run.Status}}">{{statusLabel $run.Status}}</span>{{end}}</h1>
     <dl class="run-meta">
       <div><dt>Started</dt><dd>{{datetime $run.StartedAt}} <span class="dim">· {{since $run.StartedAt}}</span></dd></div>
       <div><dt>{{if $run.FinishedAt}}Took{{else}}Running for{{end}}</dt><dd class="tabular">{{duration $run.Duration}}</dd></div>
@@ -76,7 +76,7 @@
   {{if $run.Error}}<span class="break">{{$run.Error}}</span>{{end}}
   <p class="data-fate">
     <strong>What happened to your data:</strong>
-    {{if .Data.Artifacts}}files marked <span class="badge muted">kept</span> below were not deleted from the source{{if gt $run.DocsDeleted 0}}; only files marked <span class="badge warn">deleted</span> were removed, after every copy of them verified{{end}}. The next run will pick the kept records up again automatically.
+    {{if .Data.Artifacts}}files marked <span class="badge muted">Kept</span> below were not deleted from the source{{if gt $run.DocsDeleted 0}}; only files marked <span class="badge warn">Deleted</span> were removed, after every copy of them verified{{end}}. The next run will pick the kept records up again automatically.
     {{else}}this run wrote no files and deleted nothing from the source. The next run will pick the same records up again automatically.{{end}}
   </p>
   <nav class="next-steps" aria-label="Next steps">
@@ -147,13 +147,13 @@
           <td class="num" data-label="Documents">{{number .DocCount}}</td>
           <td class="num" data-label="Size">{{bytes .BytesCompressed}}<div class="dim small">from {{bytes .BytesRaw}}</div></td>
           <td class="nowrap" data-label="Source">
-            {{if .DeletedFromSource}}<span class="badge warn">deleted</span><div class="dim small">{{number .DeletedCount}} docs</div>{{else}}<span class="badge muted">kept</span>{{end}}
+            {{if .DeletedFromSource}}<span class="badge warn">Deleted</span><div class="dim small">{{number .DeletedCount}} docs</div>{{else}}<span class="badge muted">Kept</span>{{end}}
           </td>
           <td class="copies-cell span">
             <div class="copies">
             {{range .Copies}}
               <div class="copy">
-                <span class="badge {{statusTone .Status}}">{{.Status}}</span>
+                <span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>
                 <span>
                   <span class="copy-alias">{{.Alias}}</span><span class="dim"> · {{bytes .SizeBytes}}{{if .VerifiedAt}} · verified {{datetime .VerifiedAt}}{{end}}</span>
                   <span class="where">{{.LocationURL}}</span>

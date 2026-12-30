@@ -59,40 +59,47 @@
 </section>
 {{end}}
 
-{{/* Needs attention: the latest run of each config, when that run failed or
-     only partly finished. An older failure a later run has since fixed is
-     not repeated here. */}}
+{{/* Alerts: the latest run of each config, when that run failed or only
+     partly finished — an older failure a later run has since fixed is not
+     repeated — and then the standing notice that deletion is armed. */}}
 {{$attention := false}}
 {{range $i, $run := .Data.Recent}}{{if or (eq (print $run.Status) "failed") (eq (print $run.Status) "partial")}}{{$attention = true}}{{end}}{{end}}
-{{if $attention}}
-<section class="attention" aria-labelledby="attention-title">
-  <h2 id="attention-title" class="attention-title">Needs attention</h2>
+{{if or $attention .Data.Deleting}}
+<section class="card flush alerts" aria-labelledby="alerts-title">
+  <div class="card-head"><h2 id="alerts-title">Alerts</h2></div>
+  <ul class="alert-list">
   {{range $i, $run := .Data.Recent}}
     {{$earlier := false}}
     {{range $j, $other := $.Data.Recent}}{{if and (lt $j $i) (eq $other.ConfigName $run.ConfigName)}}{{$earlier = true}}{{end}}{{end}}
     {{if and (not $earlier) (or (eq (print $run.Status) "failed") (eq (print $run.Status) "partial"))}}
-    <div class="notice callout danger">
-      <strong>{{$run.ConfigName}} {{$run.Status}}</strong>
-      <span class="dim-time">{{since $run.StartedAt}}</span>{{if $run.Error}} — <span class="attention-error">{{truncate 200 $run.Error}}</span>{{end}}
-      {{if contains $.Data.Deleting $run.ConfigName}}<span class="hint">Nothing was deleted for documents whose copies didn't all verify; the next run retries them.</span>{{end}}
-      <a class="attention-link" href="/runs/{{$run.RunID}}">View run<span class="visually-hidden"> for {{$run.ConfigName}}</span> <span aria-hidden="true">→</span></a>
-    </div>
+    <li class="alert">
+      <span class="status {{statusTone $run.Status}}">{{statusLabel $run.Status}}</span>
+      <div class="alert-body">
+        <strong>{{$run.ConfigName}}</strong> <span class="dim">{{since $run.StartedAt}}</span>
+        {{if $run.Error}}<div class="alert-detail">{{truncate 200 $run.Error}}</div>{{end}}
+        {{if contains $.Data.Deleting $run.ConfigName}}<div class="alert-detail">Nothing was deleted for documents whose copies didn't all verify; the next run retries them.</div>{{end}}
+      </div>
+      <a class="alert-link" href="/runs/{{$run.RunID}}">View run<span class="visually-hidden"> for {{$run.ConfigName}}</span></a>
+    </li>
     {{end}}
   {{end}}
+  {{if .Data.Deleting}}
+    <li class="alert">
+      <span class="status warn">Notice</span>
+      <div class="alert-body">
+        <strong>Deletion is enabled on {{len .Data.Deleting}} {{if eq (len .Data.Deleting) 1}}config{{else}}configs{{end}}</strong>
+        <div class="alert-detail">{{range $i, $name := .Data.Deleting}}{{if $i}}, {{end}}{{$name}}{{end}} — matching records are removed from their source once every copy is stored and verified.</div>
+      </div>
+      <a class="alert-link" href="/configs">Review configs</a>
+    </li>
+  {{end}}
+  </ul>
 </section>
-{{end}}
-
-{{if .Data.Deleting}}
-<div class="notice callout">
-  <strong>Deletion is enabled on {{len .Data.Deleting}} {{if eq (len .Data.Deleting) 1}}config{{else}}configs{{end}}</strong>
-  {{range $i, $name := .Data.Deleting}}{{if $i}}, {{end}}<a href="/configs">{{$name}}</a>{{end}} —
-  records matching those filters are removed from their source once every copy is stored and verified.
-</div>
 {{end}}
 
 {{if not $fresh}}
 {{if .Data.Recent}}
-<div class="grid stats">
+<div class="grid stats strip">
   <div class="stat">
     <div class="label">Archived documents</div>
     <div class="value{{if eq $t.DocsArchived 0}} zero{{end}}">{{number $t.DocsArchived}}</div>
@@ -117,10 +124,55 @@
 
 {{end}}
 
+<div class="overview-cols">
+<div class="overview-main">
+{{with .Data.Activity}}
+<section class="card activity" aria-labelledby="activity-title">
+  <div class="card-head">
+    <div><h2 id="activity-title">Archive activity</h2><p class="hint">Documents archived per day over the last {{len .Bars}} days, dry runs excluded.</p></div>
+    <div class="activity-sum"><strong>{{number .Docs}}</strong> documents · {{bytes .Bytes}}</div>
+  </div>
+  {{/* Drawn for the eye and hidden from screen readers, which get the same
+       numbers from the table below it. */}}
+  <div class="activity-chart" aria-hidden="true">
+    <div class="activity-axis"><span>{{.Top}}</span><span>{{.Middle}}</span><span>0</span></div>
+    <div class="activity-plot">
+      {{range .Bars}}
+      <div class="activity-day{{with .Edge}} {{.}}{{end}}">
+        <span class="activity-track"><span class="activity-bar" style="height:{{printf "%.2f" .Height}}%"></span></span>
+        {{if .FailedRuns}}<span class="activity-fail"></span>{{end}}
+        {{if .Tick}}<span class="activity-tick">{{.Day.Format "2 Jan"}}</span>{{end}}
+        <span class="activity-tip">
+          <strong>{{.Day.Format "Mon 2 Jan"}}</strong>
+          <span>{{number .DocsArchived}} archived</span>
+          {{if .DocsDeleted}}<span>{{number .DocsDeleted}} deleted from source</span>{{end}}
+          <span>{{bytes .BytesStored}} stored · {{.Runs}} {{if eq .Runs 1}}run{{else}}runs{{end}}</span>
+          {{if .FailedRuns}}<span class="tone-bad">{{.FailedRuns}} failed or partial</span>{{end}}
+        </span>
+      </div>
+      {{end}}
+    </div>
+  </div>
+  {{if .Failed}}<p class="activity-key" aria-hidden="true"><span class="activity-fail"></span> A run failed or was partial that day</p>{{end}}
+  {{/* The class goes on a wrapper: a table ignores its height and overflow, and
+       would lengthen the page and drag the sidebar along. */}}
+  <div class="visually-hidden">
+    <table>
+      <caption>Archive activity by day</caption>
+      <thead><tr><th scope="col">Day</th><th scope="col">Archived</th><th scope="col">Deleted</th><th scope="col">Stored</th><th scope="col">Runs</th><th scope="col">Failed or partial</th></tr></thead>
+      <tbody>
+      {{range .Bars}}<tr><th scope="row">{{.Day.Format "2 Jan 2006"}}</th><td>{{number .DocsArchived}}</td><td>{{number .DocsDeleted}}</td><td>{{bytes .BytesStored}}</td><td>{{.Runs}}</td><td>{{.FailedRuns}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{end}}
+
 {{if .Data.Recent}}
 <section class="card flush" aria-labelledby="recent-title">
   <div class="card-head">
-    <div><h2 id="recent-title">Recent runs</h2><p class="hint">The latest runs across every config.</p></div>
+    <div><h2 id="recent-title">Recent runs</h2></div>
     <a class="btn small ghost" href="/runs">All runs</a>
   </div>
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="recent-title">
@@ -129,8 +181,8 @@
       <tbody>
       {{range .Data.Recent}}
         <tr>
-          <td class="first"><a class="row-link" href="/runs/{{.RunID}}">{{.ConfigName}}<span class="visually-hidden">, run started {{datetime .StartedAt}}</span></a>{{if and .DryRun (ne (print .Status) "dry_run")}} <span class="badge muted">dry run</span>{{end}}{{if .Error}}<div class="row-error" title="{{.Error}}">{{truncate 400 .Error}}</div>{{end}}</td>
-          <td>{{if eq (print .Status) "dry_run"}}<span class="badge muted">dry run</span>{{else}}<span class="badge {{statusTone .Status}}">{{.Status}}</span>{{end}}{{if not .FinishedAt}}{{with phaseLabel .Phase}}<div class="small dim run-phase">{{.}}</div>{{end}}{{end}}</td>
+          <td class="first"><a class="row-link" href="/runs/{{.RunID}}">{{.ConfigName}}<span class="visually-hidden">, run started {{datetime .StartedAt}}</span></a>{{if and .DryRun (ne (print .Status) "dry_run")}} <span class="badge muted">Dry run</span>{{end}}{{if .Error}}<div class="row-error" title="{{.Error}}">{{truncate 400 .Error}}</div>{{end}}</td>
+          <td>{{if eq (print .Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>{{end}}{{if not .FinishedAt}}{{with phaseLabel .Phase}}<div class="small dim run-phase">{{.}}</div>{{end}}{{end}}</td>
           <td class="nowrap dim"><time datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z"}}" title="{{datetime .StartedAt}}">{{since .StartedAt}}</time></td>
           <td class="num">{{if eq .DocsArchived 0}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">0</span>{{else}}{{number .DocsArchived}}{{end}}</td>
           <td class="num">{{if eq .DocsDeleted 0}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">0</span>{{else}}{{number .DocsDeleted}}{{end}}</td>
@@ -150,27 +202,29 @@
 </section>
 {{end}}
 
-<div class="grid two">
+</div>
+
+<div class="overview-side">
   <section class="card flush" aria-labelledby="schedule-title">
     <div class="card-head">
-      <div><h2 id="schedule-title">Schedule</h2><p class="hint">Next run for each enabled config.</p></div>
+      <div><h2 id="schedule-title">Schedule</h2></div>
       <a class="btn small ghost" href="/configs">All configs</a>
     </div>
     {{if .Data.Jobs}}
     <div class="table-wrap" tabindex="0" role="region" aria-labelledby="schedule-title">
       <table>
-        <thead><tr><th scope="col">Config</th><th scope="col" class="col-opt">Collection</th><th scope="col">Next run <span class="th-note">(server time)</span></th></tr></thead>
+        <thead><tr><th scope="col">Config</th><th scope="col">Next run <span class="th-note">(server time)</span></th></tr></thead>
         <tbody>
         {{range .Data.Jobs}}
           {{$job := .Config}}
           <tr>
             <td class="first">
               <a href="/configs/{{.ID}}">{{$job.Name}}</a>
-              {{if $job.Retention.DeleteAfterArchive}}<span class="badge warn">deletes</span>{{end}}
-              {{if not $job.IsEnabled}}<span class="badge muted">paused</span>{{end}}
-              {{if index $.Data.Running $job.Name}}<span class="badge busy">running</span>{{end}}
+              {{if $job.Retention.DeleteAfterArchive}}<span class="badge warn">Deletes</span>{{end}}
+              {{if not $job.IsEnabled}}<span class="badge muted">Paused</span>{{end}}
+              {{if index $.Data.Running $job.Name}}<span class="badge busy">Running</span>{{end}}
+              <div class="small dim">{{$job.Source.Database}}.{{$job.Source.Collection}}</div>
             </td>
-            <td class="dim col-opt">{{$job.Source.Database}}.{{$job.Source.Collection}}</td>
             <td class="nowrap">
               {{$next := index $.Data.NextRuns $job.Name}}
               {{if $next.IsZero}}<span class="nil">—</span>{{else}}<time datetime="{{$next.UTC.Format "2006-01-02T15:04:05Z"}}" title="{{datetime $next}}">{{datetime $next}}</time>{{end}}
@@ -187,21 +241,19 @@
 
   <section class="card flush" aria-labelledby="storage-title">
     <div class="card-head">
-      <div><h2 id="storage-title">Storage by destination</h2><p class="hint">What each destination is holding.</p></div>
+      <div><h2 id="storage-title">Storage by destination</h2></div>
       <a class="btn small ghost" href="/destinations">Manage</a>
     </div>
     {{if .Data.Usage}}
     <div class="table-wrap" tabindex="0" role="region" aria-labelledby="storage-title">
       <table>
-        <thead><tr><th scope="col">Destination</th><th scope="col" class="col-opt">Bucket</th><th scope="col" class="num">Objects</th><th scope="col" class="num">Size</th><th scope="col" class="num">Last write</th></tr></thead>
+        <thead><tr><th scope="col">Destination</th><th scope="col" class="num">Objects</th><th scope="col" class="num">Size</th></tr></thead>
         <tbody>
         {{range .Data.Usage}}
           <tr>
-            <td class="first">{{.Alias}}{{if .Failed}} <span class="badge bad">{{.Failed}} failed</span>{{end}}</td>
-            <td class="mono dim col-opt">{{.Bucket}}</td>
+            <td class="first">{{.Alias}}{{if .Failed}} <span class="badge bad">{{.Failed}} failed</span>{{end}}<div class="small dim">{{.Bucket}}</div></td>
             <td class="num">{{number .Objects}}</td>
-            <td class="num">{{bytes .Bytes}}</td>
-            <td class="num dim">{{since .LastWrite}}</td>
+            <td class="num">{{bytes .Bytes}}<div class="small dim">{{since .LastWrite}}</div></td>
           </tr>
         {{end}}
         </tbody>
@@ -211,6 +263,7 @@
     <p class="empty-line">Nothing has been uploaded yet.</p>
     {{end}}
   </section>
+</div>
 </div>
 {{end}}
 </div>

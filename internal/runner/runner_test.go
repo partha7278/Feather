@@ -49,6 +49,7 @@ func TestNothingIsDeletedWhenADestinationFails(t *testing.T) {
 func TestDocumentsAreDeletedOnceEveryCopyIsVerified(t *testing.T) {
 	rig := newRig(t, 250)
 	rig.job.Retention.DeleteAfterArchive = true
+	rig.job.Retention.ParallelDeletes = 3
 
 	outcome, err := rig.runner.Run(t.Context(), rig.job, store.TriggerManual)
 	if err != nil {
@@ -60,6 +61,9 @@ func TestDocumentsAreDeletedOnceEveryCopyIsVerified(t *testing.T) {
 	}
 	if rig.source.deleted != 250 {
 		t.Errorf("deleted %d documents, want 250", rig.source.deleted)
+	}
+	if rig.source.parallel != 3 {
+		t.Errorf("deleted with %d chunks at once, want the config's 3", rig.source.parallel)
 	}
 	for alias, destination := range rig.destinations {
 		if destination.uploads() == 0 {

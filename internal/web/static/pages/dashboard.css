@@ -20,13 +20,57 @@
 .overview .runs-table .row-link:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-xs); }
 .overview .runs-table tbody tr:hover > td { cursor: pointer; }
 .overview .runs-table tbody tr:hover .row-link { color: var(--brand); text-decoration-color: currentColor; }
-.overview .runs-table td.first { width: 32%; }
-.overview .runs-table th.num, .overview .runs-table td.num { width: 11%; }
 
-/* Schedule | Storage: same head height so the two tables start level. */
-.overview .grid.two { align-items: stretch; }
-.overview .grid.two > .card { display: flex; flex-direction: column; }
-.overview .grid.two .card-head { min-height: 64px; }
+/* Two columns: what happened on the left, what is standing — the schedule and
+   the storage — on the right. */
+.overview-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 16px; align-items: start; }
+.overview-main, .overview-side { min-width: 0; }
+.overview-side td.first .badge { margin-left: 4px; }
+.overview-side td { vertical-align: top; }
+
+/* --- activity chart ------------------------------------------------------
+   One series, so one colour and no legend. Each day is a full-height column:
+   the pointer target is the column, not the bar, so a quiet day can be read
+   too. Heights come from the server. */
+.overview .activity .card-head { margin-bottom: 20px; }
+.overview .activity-sum { flex: none; font-size: 13px; line-height: 22px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.overview .activity-sum strong { color: var(--text); }
+.overview .activity-chart { display: flex; gap: 12px; height: 176px; padding-bottom: 24px; }
+.overview .activity-axis {
+  display: flex; flex-direction: column; justify-content: space-between;
+  margin: -8px 0; min-width: 32px; text-align: right;
+  font-size: 12px; line-height: 16px; color: var(--text-faint); font-variant-numeric: tabular-nums;
+}
+.overview .activity-plot {
+  flex: 1; min-width: 0; display: flex;
+  border-bottom: 1px solid var(--border-strong);
+  background:
+    linear-gradient(var(--border-soft), var(--border-soft)) top / 100% 1px no-repeat,
+    linear-gradient(var(--border-soft), var(--border-soft)) center / 100% 1px no-repeat;
+}
+.overview .activity-day { position: relative; flex: 1 1 0; min-width: 0; display: flex; justify-content: center; }
+.overview .activity-track { display: flex; align-items: flex-end; width: calc(100% - 4px); max-width: 24px; height: 100%; }
+.overview .activity-bar { width: 100%; border-radius: 2px 2px 0 0; background: var(--brand); }
+.overview .activity-day:hover { background: var(--hover); }
+.overview .activity-day:hover .activity-bar { background: var(--brand-hover); }
+.overview .activity-fail { width: 6px; height: 6px; border-radius: 50%; background: var(--bad); }
+.overview .activity-day > .activity-fail { position: absolute; left: 50%; bottom: -10px; margin-left: -3px; }
+.overview .activity-tick { position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%); font-size: 12px; line-height: 12px; color: var(--text-faint); white-space: nowrap; }
+.overview .activity-day:last-child .activity-tick { left: auto; right: 0; transform: none; }
+.overview .activity-key { display: flex; align-items: center; gap: 6px; margin: 12px 0 0 44px; font-size: 12px; line-height: 16px; color: var(--text-faint); }
+.overview .activity-tip {
+  position: absolute; bottom: calc(100% - 24px); left: 50%; transform: translateX(-50%); z-index: 20;
+  display: none; padding: 8px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); box-shadow: var(--shadow-lg);
+  font-size: 12px; line-height: 18px; color: var(--text-dim);
+  white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums;
+}
+.overview .activity-tip > * { display: block; }
+.overview .activity-tip strong { color: var(--text); }
+.overview .activity-day.start .activity-tip { left: 0; transform: none; }
+.overview .activity-day.end .activity-tip { left: auto; right: 0; transform: none; }
+.overview .activity-day:hover .activity-tip { display: block; }
 
 /* --- setup stepper ------------------------------------------------------- */
 .overview .setup-card .card-head { margin-bottom: 16px; align-items: flex-start; }
@@ -46,24 +90,23 @@
 .overview .setup-card .step:not(.done):not(.step:not(.done) ~ .step) .num { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
 .overview .setup-card .step.done p { color: var(--text-faint); }
 
-/* --- needs attention ----------------------------------------------------
-   One red-edged callout per config whose latest run failed or was partial. */
-.overview .attention { margin-bottom: 16px; }
-.overview .attention-title {
-  margin: 0 0 8px;
-  font-size: 12px; line-height: 16px; font-weight: 600;
-  letter-spacing: 0.06em; text-transform: uppercase;
-  color: var(--text-faint);
+/* --- alerts ---------------------------------------------------------------
+   One line per config whose latest run failed or was partial, then the
+   standing notice that deletion is on. */
+.alert-list { list-style: none; margin: 0; padding: 0; }
+.alert {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 13px;
+  line-height: 20px;
 }
-.overview .attention .notice { margin-bottom: 8px; padding-right: 120px; }
-.overview .attention .notice:last-child { margin-bottom: 0; }
-.overview .attention-error { color: var(--text-dim); overflow-wrap: anywhere; }
-.overview .attention .notice .hint { margin-top: 4px; color: var(--text-faint); font-size: 12px; }
-.overview .attention .notice a.attention-link {
-  position: absolute; top: 12px; right: 16px;
-  color: var(--brand); font-weight: 500; text-decoration: none; white-space: nowrap;
-}
-.overview .attention .notice a.attention-link:hover { color: var(--brand-hover); text-decoration: underline; }
+.alert:first-child { border-top-color: var(--border); }
+.alert > .status { align-self: start; }
+.alert-detail { color: var(--text-dim); overflow-wrap: anywhere; }
+.alert-link { font-weight: 500; text-decoration-color: transparent; white-space: nowrap; }
 
 /* --- first run (set up, never run) ---------------------------------------- */
 .overview .first-run { display: flex; align-items: center; gap: 16px; }
@@ -72,16 +115,17 @@
 .overview .first-run p strong { color: var(--text); font-weight: 600; }
 .overview .first-run .btn { flex: none; margin-left: auto; }
 
-/* "(server time)" qualifies the heading without shouting. */
-.overview .th-note { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.overview .th-note { font-weight: 400; }
+
+@media (max-width: 1180px) {
+  .overview-cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
 
 @media (max-width: 860px) {
-  .overview .runs-table td.first { width: auto; }
-  .overview .grid.two .card-head { min-height: 0; }
-  /* Secondary columns give way so the name and the date fit on a phone. */
-  .overview .col-opt { display: none; }
-  .overview .attention .notice { padding-right: 16px; }
-  .overview .attention .notice a.attention-link { position: static; display: inline-block; margin-top: 4px; }
+  .overview .activity .card-head { flex-direction: column; gap: 4px; }
+  .overview .activity-track { width: calc(100% - 2px); }
+  .alert { grid-template-columns: minmax(0, 1fr) auto; }
+  .alert-body { grid-column: 1 / -1; grid-row: 2; }
   .overview .first-run { flex-wrap: wrap; align-items: flex-start; }
   .overview .first-run p { flex-basis: calc(100% - 48px); }
   .overview .first-run .btn { margin-left: 48px; }

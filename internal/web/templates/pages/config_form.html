@@ -9,7 +9,7 @@
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href="/configs">Retention configs</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">{{if $isNew}}New{{else}}{{$job.Name}}{{end}}</span>
     </nav>
-    <h1>{{if $isNew}}New retention config{{else}}{{$job.Name}}{{end}}{{if $job.Retention.DeleteAfterArchive}} <span class="badge warn">deletes</span>{{end}}</h1>
+    <h1>{{if $isNew}}New retention config{{else}}{{$job.Name}}{{end}}{{if $job.Retention.DeleteAfterArchive}} <span class="badge warn">Deletes</span>{{end}}</h1>
     <p>What to archive, where the copies go, when it runs, and what happens to the source afterwards.</p>
   </div>
   {{if not $isNew}}
@@ -40,10 +40,24 @@
 </div>
 {{end}}
 
+<div class="sectioned">
+<nav class="section-nav" aria-label="On this page">
+  <div class="section-nav-inner">
+    <a href="#section-general">General</a>
+    <a href="#section-source">Source</a>
+    <a href="#section-schedule">Schedule</a>
+    <a href="#section-destinations">Destinations</a>
+    <a href="#section-naming">File naming</a>
+    <a href="#section-limits">Batching and limits</a>
+    <a href="#section-deletion">Source deletion</a>
+    {{if not $isNew}}<a href="#section-remove">Remove config</a>{{end}}
+  </div>
+</nav>
+<div class="sections">
 <form method="post" action="{{if $isNew}}/configs{{else}}/configs/{{$r.ID}}{{end}}" class="long-form">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
 
-  <section class="card form-section">
+  <section class="card form-section" id="section-general">
     <header class="section-head">
       <h2>General</h2>
       <p class="hint">What the config is called, and whether the scheduler runs it.</p>
@@ -65,7 +79,7 @@
     </div>
   </section>
 
-  <section class="card form-section">
+  <section class="card form-section" id="section-source">
     <header class="section-head">
       <h2>Source</h2>
       <p class="hint">Which documents this config is about.</p>
@@ -157,7 +171,7 @@
     </div>
   </section>
 
-  <section class="card form-section">
+  <section class="card form-section" id="section-schedule">
     <header class="section-head">
       <h2>Schedule</h2>
       <p class="hint">When the config runs.</p>
@@ -201,7 +215,7 @@
     </div>
   </section>
 
-  <section class="card form-section">
+  <section class="card form-section" id="section-destinations">
     <header class="section-head">
       <h2>Destinations</h2>
       <p class="hint">Each one gets a complete copy. If any copy fails, nothing is deleted.</p>
@@ -237,7 +251,7 @@
     </div>
   </section>
 
-  <section class="card form-section">
+  <section class="card form-section" id="section-naming">
     <header class="section-head">
       <h2>File naming</h2>
       <p class="hint">The name of every archive file. Variables are substituted per batch.</p>
@@ -266,7 +280,7 @@
     </div>
   </section>
 
-  <section class="card form-section">
+  <section class="card form-section" id="section-limits">
     <header class="section-head">
       <h2>Batching and limits</h2>
       <p class="hint">How much goes into one file, and how much one run may do.</p>
@@ -281,7 +295,7 @@
           </div>
           <div class="field">
             <label for="batchMaxBytes">Uncompressed bytes per file</label>
-            <input type="text" id="batchMaxBytes" name="batchMaxBytes" value="{{.Data.MaxBytes}}" placeholder="20GB" class="field-narrow">
+            <input type="text" id="batchMaxBytes" name="batchMaxBytes" value="{{.Data.MaxBytes}}" placeholder="50GB" class="field-narrow">
           </div>
           <div class="field">
             <label for="fetchSize">Cursor batch size</label>
@@ -315,7 +329,7 @@
     </div>
   </section>
 
-  <section class="card form-section danger-zone">
+  <section class="card form-section danger-zone" id="section-deletion">
     <header class="section-head">
       <h2>Source deletion</h2>
       <p class="hint">The one setting on this page that removes data from the source database.</p>
@@ -352,6 +366,11 @@
             <input type="number" id="deleteBatchSize" name="deleteBatchSize" value="{{$job.Retention.DeleteBatchSize}}" min="1" max="100000" class="field-narrow" aria-describedby="deleteBatchSize-hint">
             <p class="hint" id="deleteBatchSize-hint">Records per delete statement. Smaller is gentler on a busy primary.</p>
           </div>
+          <div class="field">
+            <label for="parallelDeletes">Parallel deletes</label>
+            <input type="number" id="parallelDeletes" name="parallelDeletes" value="{{$job.Retention.ParallelDeletes}}" min="1" max="8" class="field-narrow" aria-describedby="parallelDeletes-hint">
+            <p class="hint" id="parallelDeletes-hint">Delete statements running at once, 1 to 8. More can finish sooner but puts more load on the primary.</p>
+          </div>
         </div>
       </div>
     </div>
@@ -366,7 +385,7 @@
 </form>
 
 {{if not $isNew}}
-<div class="card delete-card">
+<div class="card delete-card" id="section-remove">
   <div>
     <h2>Remove config</h2>
     <p class="hint">Its archives and run history are kept.</p>
@@ -377,5 +396,7 @@
   </form>
 </div>
 {{end}}
+</div>
+</div>
 </div>
 {{end}}

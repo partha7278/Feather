@@ -365,10 +365,9 @@ func (r *Runner) execute(ctx context.Context, log *slog.Logger, job *config.JobC
 		return outcome, err
 	}
 
-	// Fence the run at the highest id that matches right now. Everything the
-	// run touches — the count, the cursor, and every delete — is bounded by
-	// the fence, so a record written while the run is working belongs to the
-	// next run rather than being swept up by this one.
+	// Fence the run at the highest id that exists right now. The cursor and
+	// every delete are bounded by the fence, so a record written while the run
+	// is working belongs to the next run rather than being swept up by this one.
 	r.setPhase(ctx, log, run, store.PhaseCounting)
 	found, err := src.Fence(ctx)
 	if err != nil {
@@ -600,7 +599,7 @@ func (r *Runner) shipBatch(ctx context.Context, log *slog.Logger, job *config.Jo
 
 	// Every copy is stored and verified; the source documents may now go.
 	r.setPhase(ctx, log, run, store.PhaseDeleting)
-	deleted, err := src.DeleteByIDs(ctx, log, b.spool.IDs(), job.Retention.DeleteBatchSize)
+	deleted, err := src.DeleteByIDs(ctx, log, b.spool.IDs(), job.Retention.DeleteBatchSize, job.Retention.ParallelDeletes)
 
 	// Counted before the error is checked, and recorded before it is returned.
 	// A failure partway through returns the number of chunks that did succeed,

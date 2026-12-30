@@ -24,7 +24,7 @@ import (
 //   - A server selection timeout of 15s rather than the default 30, so a dead
 //     replica set fails the run inside a batch instead of a minute later.
 //   - A pool sized for the work: a handful of concurrent jobs, each with one
-//     cursor and one delete in flight. The default of 100 is a lot of idle
+//     cursor or up to config.MaxParallelDeletes deletes in flight. The default of 100 is a lot of idle
 //     connections for a small VPS to hold open against a shared cluster.
 //   - No client-wide operation timeout. It would apply to the archive cursor
 //     too, and a batch read can legitimately take minutes; the run's own

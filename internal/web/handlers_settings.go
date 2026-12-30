@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/unifers/feather/internal/app"
+	"github.com/unifers/feather/internal/buildinfo"
 	"github.com/unifers/feather/internal/bundle"
 	"github.com/unifers/feather/internal/config"
 	"github.com/unifers/feather/internal/store"
@@ -42,11 +43,21 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	selfBackups, err := app.ListSelfBackups(selfBackup.Dir)
-	if err != nil {
+	selfBackups, selfBackupErr := app.ListSelfBackups(selfBackup.Dir)
+	if selfBackupErr != nil {
 		// Listing is informational; an unreadable directory is shown as an
 		// error on the card rather than taking the whole page down.
-		s.log.Warn("could not list database backups", "dir", selfBackup.Dir, "error", err)
+		s.log.Warn("could not list database backups", "dir", selfBackup.Dir, "error", selfBackupErr)
+	}
+
+	storageLimit, err := s.app.StorageAlertPercent(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	disks, disksErr := s.app.Disks(r.Context())
+	if disksErr != nil {
+		s.log.Warn("could not measure storage", "error", disksErr)
 	}
 
 	s.render(w, r, "settings", pageData{
@@ -65,10 +76,15 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			"MasterKeyPath":   s.app.Env.MasterKeyPath,
 			"MasterKeyEnv":    s.app.Env.MasterKey != "",
 			"Host":            s.app.Host,
+			"Build":           buildinfo.Get(),
 			"SelfBackup":      selfBackup,
 			"SelfBackups":     selfBackups,
-			"SelfBackupError": errString(err),
+			"SelfBackupError": errString(selfBackupErr),
 			"SelfBackupMax":   app.MaxSelfBackupKeep,
+			"StorageLimit":    storageLimit,
+			"Disks":           disks,
+			"DisksError":      errString(disksErr),
+			"DiscordOn":       s.app.Env.DiscordWebhookURL != "",
 		},
 	})
 }
@@ -129,6 +145,32 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 	// setting here that genuinely needs a restart.
 	s.audit(r, store.AuditSettingsSaved, "instance", "", "")
 	s.setFlash(w, "ok", "Settings saved. A change to concurrent jobs takes effect when Feather restarts.")
+	http.Redirect(w, r, "/settings", http.StatusSeeOther)
+}
+
+// handleStorageAlertSave stores how full a disk may get before the storage
+// alert is sent, and has the alert look at the disks again at once.
+func (s *Server) handleStorageAlertSave(w http.ResponseWriter, r *http.Request) {
+	f, err := newForm(r)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+
+	limit := f.Int("storageLimit", 0)
+	if limit < 1 || limit > 100 {
+		s.setFlash(w, "error", "The storage limit must be between 1 and 100 percent.")
+		http.Redirect(w, r, "/settings", http.StatusSeeOther)
+		return
+	}
+	if err := s.app.Store.SetMeta(r.Context(), app.MetaStorageAlertPercent, strconv.Itoa(limit)); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.app.CheckStorageSoon()
+
+	s.audit(r, store.AuditSettingsSaved, "instance", "storage alert", "")
+	s.setFlash(w, "ok", "Storage limit set to %d%%.", limit)
 	http.Redirect(w, r, "/settings", http.StatusSeeOther)
 }
 

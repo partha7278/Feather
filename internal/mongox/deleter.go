@@ -7,11 +7,14 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/unifers/feather/internal/retry"
+	"github.com/unifers/feather/internal/source"
 )
 
-// DeleteByIDs removes exactly the documents that were archived, in chunks.
+// DeleteByIDs removes exactly the documents that were archived, in chunks,
+// with up to parallel chunks in flight.
 //
 // The original filter is re-applied alongside the id list. That is the point of
 // this function: between the read and the delete a document may have been
@@ -24,37 +27,31 @@ import (
 // response simply does not match the second — so the only cost of a retry is
 // that the redelivered ids contribute nothing to the count, which is the same
 // undercount a lost response produces anyway.
-func DeleteByIDs(ctx context.Context, log *slog.Logger, coll *mongo.Collection, filter bson.D, ids []bson.RawValue, chunkSize int) (int64, error) {
-	if len(ids) == 0 {
-		return 0, nil
-	}
-	if chunkSize <= 0 {
-		chunkSize = 5000
-	}
+func DeleteByIDs(ctx context.Context, log *slog.Logger, coll *mongo.Collection, filter bson.D, ids []bson.RawValue, chunkSize, parallel int) (int64, error) {
+	// The ids say exactly which documents to visit. Without the hint the planner
+	// may pick an index on the filter instead, and scan every matching document
+	// again for each chunk.
+	opts := options.DeleteMany().SetHint(bson.D{{Key: "_id", Value: 1}})
 
-	var deleted int64
-	for start := 0; start < len(ids); start += chunkSize {
-		end := min(start+chunkSize, len(ids))
-
+	deleted, err := source.DeleteChunks(ctx, len(ids), chunkSize, parallel, func(ctx context.Context, start, end int) (int64, error) {
 		chunk := make(bson.A, 0, end-start)
 		for _, id := range ids[start:end] {
 			chunk = append(chunk, id)
 		}
 
+		var n int64
 		err := retry.Do(ctx, log, retry.DefaultPolicy, "delete archived documents", func(ctx context.Context) error {
-			result, err := coll.DeleteMany(ctx, guardedFilter(filter, chunk))
+			result, err := coll.DeleteMany(ctx, guardedFilter(filter, chunk), opts)
 			if err != nil {
 				return err
 			}
-			deleted += result.DeletedCount
+			n = result.DeletedCount
 			return nil
 		})
-		if err != nil {
-			// The count is returned alongside the error on purpose: chunks that
-			// already succeeded really are deleted, and the caller has to record
-			// that or the catalogue will disagree with MongoDB.
-			return deleted, fmt.Errorf("deleting archived documents: %w", err)
-		}
+		return n, err
+	})
+	if err != nil {
+		return deleted, fmt.Errorf("deleting archived documents: %w", err)
 	}
 	return deleted, nil
 }

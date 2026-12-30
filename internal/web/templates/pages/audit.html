@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <h1>Audit log</h1>
-    <p>Who changed what, and when. Changes that destroyed something, or armed something that will, are marked <span class="badge warn">destructive</span>.</p>
+    <p>Who changed what, and when. Changes that destroyed something, or armed something that will, are marked <span class="badge warn">Destructive</span>.</p>
   </div>
 </div>
 
@@ -50,7 +50,7 @@
           <td class="nowrap when" data-label="When">{{datetime .At}}<div class="dim small">{{since .At}}</div></td>
           <td class="what">
             <span class="action-label">{{auditLabel .Action}}</span>
-            {{if .Destructive}}<span class="badge warn">destructive</span>{{end}}
+            {{if .Destructive}}<span class="badge warn">Destructive</span>{{end}}
           </td>
           <td class="target" data-label="Target">
             {{if .Target}}

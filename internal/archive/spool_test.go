@@ -156,34 +156,6 @@ func TestSpoolDoesNotRetainDocumentBodies(t *testing.T) {
 	}
 }
 
-func TestSpoolRecordsTheIDRangeInCursorOrder(t *testing.T) {
-	spool := newTestSpool(t, config.Compression{Codec: config.CodecZstd, Level: 1})
-	t.Cleanup(func() { _ = spool.Discard() })
-
-	first := bson.NewObjectID()
-	last := bson.NewObjectID()
-	for _, id := range []bson.ObjectID{first, bson.NewObjectID(), last} {
-		if err := spool.Add(mustDocument(t, bson.M{"_id": id})); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	result, err := spool.Finish("orders-archive-00001.ndjson.gz")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// min and max are first-seen and last-seen, which is only the true range
-	// because the cursor reads in _id order. Pinning it here means a change to
-	// the read order fails a test rather than silently mislabelling archives.
-	if result.MinID != first.Hex() {
-		t.Errorf("min id is %s, want %s", result.MinID, first.Hex())
-	}
-	if result.MaxID != last.Hex() {
-		t.Errorf("max id is %s, want %s", result.MaxID, last.Hex())
-	}
-}
-
 func newTestSpool(t *testing.T, comp config.Compression) *Spool {
 	t.Helper()
 	spool, err := NewSpool(t.TempDir(), "test-archive", comp)

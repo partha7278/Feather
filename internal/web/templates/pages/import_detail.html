@@ -6,7 +6,7 @@
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href="/imports">Imports</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">{{$imp.SourceLabel}}</span>
     </nav>
-    <h1 class="break">{{$imp.SourceLabel}} <span class="badge {{statusTone $imp.Status}}">{{if eq (print $imp.Status) "dry_run"}}dry run{{else}}{{$imp.Status}}{{end}}</span></h1>
+    <h1 class="break">{{$imp.SourceLabel}} <span class="status {{statusTone $imp.Status}}">{{statusLabel $imp.Status}}</span></h1>
     <dl class="run-meta">
       <div><dt>Started</dt><dd>{{datetime $imp.StartedAt}} <span class="dim">· {{since $imp.StartedAt}}</span></dd></div>
       <div><dt>{{if $imp.FinishedAt}}Took{{else}}Running for{{end}}</dt><dd class="tabular">{{duration $imp.Duration}}</dd></div>

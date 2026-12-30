@@ -178,15 +178,17 @@ func hostOf(raw string) string {
 // safeError renders a delivery error without the webhook URL. Go's transport
 // errors quote the whole URL, path and query included; the *url.Error is
 // rebuilt around the host, and any other mention of the URL is cut out too.
-func (w *Webhook) safeError(err error) string {
-	host := hostOf(w.url)
+func (w *Webhook) safeError(err error) string { return safeDeliveryError(w.url, err) }
+
+func safeDeliveryError(rawURL string, err error) string {
+	host := hostOf(rawURL)
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) {
 		err = &url.Error{Op: urlErr.Op, URL: host, Err: urlErr.Err}
 	}
 	message := err.Error()
-	if w.url != "" {
-		message = strings.ReplaceAll(message, w.url, host)
+	if rawURL != "" {
+		message = strings.ReplaceAll(message, rawURL, host)
 	}
 	return config.RedactSecrets(message)
 }

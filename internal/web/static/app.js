@@ -64,6 +64,35 @@
     });
   }
 
+  // --- section navigation on long pages -------------------------------------
+  //
+  // Plain in-page links without this script; with it, the section being read
+  // is marked: the last one whose top has passed the top of the window.
+
+  var sectionLinks = [].slice.call(document.querySelectorAll(".section-nav a"));
+  if (sectionLinks.length) {
+    var sections = sectionLinks.map(function (link) {
+      return document.getElementById(link.getAttribute("href").slice(1));
+    });
+    var markSection = function () {
+      var current = 0;
+      sections.forEach(function (section, i) {
+        if (section && section.getBoundingClientRect().top <= 100) current = i;
+      });
+      // The last sections may be too short to ever reach the top.
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
+        current = sections.length - 1;
+      }
+      sectionLinks.forEach(function (link, i) {
+        if (i === current) link.setAttribute("aria-current", "true");
+        else link.removeAttribute("aria-current");
+      });
+    };
+    window.addEventListener("scroll", markSection, { passive: true });
+    window.addEventListener("resize", markSection);
+    markSection();
+  }
+
   // --- row overflow menus (<details class="row-menu">) ----------------------
   //
   // Without this script a menu still opens and closes on its own summary.

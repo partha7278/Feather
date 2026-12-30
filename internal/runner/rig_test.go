@@ -103,6 +103,7 @@ type fakeSource struct {
 	mu          sync.Mutex
 	deleted     int64
 	deleteCalls int
+	parallel    int
 	offeredIDs  []bson.RawValue
 }
 
@@ -127,7 +128,7 @@ func newFakeSource(count int) *fakeSource {
 	return &fakeSource{docs: docs}
 }
 
-func (f *fakeSource) MaxID(context.Context, bson.D) (bson.RawValue, bool, error) {
+func (f *fakeSource) MaxID(context.Context) (bson.RawValue, bool, error) {
 	if len(f.docs) == 0 {
 		return bson.RawValue{}, false, nil
 	}
@@ -142,9 +143,10 @@ func (f *fakeSource) OpenCursor(context.Context, bson.D, bson.D, int32, string) 
 	return &fakeStream{docs: f.docs}, nil
 }
 
-func (f *fakeSource) DeleteByIDs(_ context.Context, _ *slog.Logger, _ bson.D, ids []bson.RawValue, _ int) (int64, error) {
+func (f *fakeSource) DeleteByIDs(_ context.Context, _ *slog.Logger, _ bson.D, ids []bson.RawValue, _, parallel int) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.parallel = parallel
 	f.deleteCalls++
 	f.offeredIDs = append(f.offeredIDs, ids...)
 	f.deleted += int64(len(ids))

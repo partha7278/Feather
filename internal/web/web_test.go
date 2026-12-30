@@ -259,6 +259,7 @@ func TestCreatingAConfigThroughTheForm(t *testing.T) {
 		"deleteAfterArchive": {"on"},
 		"verifyBeforeDelete": {"on"},
 		"deleteBatchSize":    {"5000"},
+		"parallelDeletes":    {"6"},
 		"readPreference":     {"primary"},
 	}
 	response := post(t, server, "/configs", form, session)
@@ -272,6 +273,9 @@ func TestCreatingAConfigThroughTheForm(t *testing.T) {
 	}
 	if !record.Config.Retention.DeleteAfterArchive {
 		t.Error("the deletion flag was not saved")
+	}
+	if got := record.Config.Retention.ParallelDeletes; got != 6 {
+		t.Errorf("parallel deletes was saved as %d, want 6", got)
 	}
 	if record.Config.Output.KeyTemplate != "archive/{db}/{collection}/{config}-{runId}-{seq}{ext}" {
 		t.Errorf("the file name template was not saved: %q", record.Config.Output.KeyTemplate)
@@ -340,6 +344,24 @@ func TestConfigFormKeepsWhatWasTypedWhenTheFilterIsInvalid(t *testing.T) {
 	}
 	if _, err := server.app.Store.JobByName(context.Background(), "orders-archive"); err == nil {
 		t.Fatal("a config with an invalid filter was saved")
+	}
+}
+
+// A table ignores the 1px height and the overflow that .visually-hidden sets, so
+// one with that class adds its full height below the page and the sidebar
+// scrolls away with it. The class belongs on a wrapper.
+func TestNoTableIsItselfVisuallyHidden(t *testing.T) {
+	server := testServer(t)
+	createAdmin(t, server)
+	session := signIn(t, server)
+	seedData(t, server)
+
+	body := get(t, server, "/", session).Body.String()
+	if !strings.Contains(body, "<caption>Archive activity by day</caption>") {
+		t.Fatal("the overview no longer has its activity table")
+	}
+	if strings.Contains(body, `<table class="visually-hidden"`) {
+		t.Error("the activity table is hidden directly rather than by a wrapper")
 	}
 }
 

@@ -33,8 +33,8 @@
           <td class="first cfg-cell">
             <div class="cfg-name">
               <a href="/configs/{{.ID}}" title="{{$job.Name}}">{{$job.Name}}</a>
-              {{if not $job.IsEnabled}}<span class="badge muted">paused</span>{{end}}
-              {{if $job.DryRun}}<span class="badge muted">dry run</span>{{end}}
+              {{if not $job.IsEnabled}}<span class="badge muted">Paused</span>{{end}}
+              {{if $job.DryRun}}<span class="badge muted">Dry run</span>{{end}}
             </div>
             <div class="cfg-source small dim">{{$job.Source.Database}}.{{$job.Source.Collection}} · {{$job.Source.Account}}{{if $job.Source.IsPostgres}} <span class="badge muted">PostgreSQL</span>{{end}}</div>
           </td>
@@ -51,14 +51,14 @@
           </td>
           <td class="nowrap cfg-deletion" data-label="After archiving"><span class="state-pair">
             {{if $deletes}}
-              <span class="badge warn">deletes from {{if $job.Source.IsPostgres}}PostgreSQL{{else}}MongoDB{{end}}</span>
+              <span class="badge warn">Deletes from {{if $job.Source.IsPostgres}}PostgreSQL{{else}}MongoDB{{end}}</span>
               <form method="post" action="/configs/{{.ID}}/deletion" class="inline-form" data-confirm="Stop deleting documents for {{$job.Name}}? Archives will still be written.">
                 <input type="hidden" name="csrf" value="{{$.CSRF}}">
                 <input type="hidden" name="deleteAfterArchive" value="false">
                 <button class="btn link small" type="submit" aria-label="Deletion on for {{$job.Name}}. Turn off deletion">Turn off</button>
               </form>
             {{else}}
-              <span class="badge muted">keeps in {{if $job.Source.IsPostgres}}PostgreSQL{{else}}MongoDB{{end}}</span>
+              <span class="badge muted">Keeps in {{if $job.Source.IsPostgres}}PostgreSQL{{else}}MongoDB{{end}}</span>
               <form method="post" action="/configs/{{.ID}}/deletion" class="inline-form" data-confirm="Turn on deletion for {{$job.Name}}? From its next run, records matching its filter ({{$job.Source.Database}}.{{$job.Source.Collection}} on {{$job.Source.Account}}) are removed from {{if $job.Source.IsPostgres}}PostgreSQL{{else}}MongoDB{{end}} after every copy is stored and verified. If you haven't yet, open the config and use Count matches and Dry run first.">
                 <input type="hidden" name="csrf" value="{{$.CSRF}}">
                 <input type="hidden" name="deleteAfterArchive" value="true">
@@ -70,13 +70,13 @@
             {{if $last.StartedAt.IsZero}}
               <span class="dim">Never</span>
             {{else}}
-              {{if eq (print $last.Status) "dry_run"}}<span class="badge muted">dry run</span>{{else}}<span class="badge {{statusTone $last.Status}}">{{$last.Status}}</span>{{end}} <span class="dim">{{since $last.StartedAt}}</span>
+              {{if eq (print $last.Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone $last.Status}}">{{statusLabel $last.Status}}</span>{{end}} <span class="dim">{{since $last.StartedAt}}</span>
               <div class="dim">{{number $last.DocsArchived}} archived{{if $last.DocsDeleted}}, {{number $last.DocsDeleted}} deleted{{end}}</div>
             {{end}}
           </td>
           <td class="actions">
             {{if $running}}
-              <span class="badge busy">running</span>
+              <span class="badge busy">Running</span>
               <form method="post" action="/configs/{{.ID}}/stop" data-confirm="Stop the run of {{$job.Name}}? Batches already archived stay recorded; the batch in progress is abandoned and nothing in it is deleted.">
                 <input type="hidden" name="csrf" value="{{$.CSRF}}">
                 <button class="btn small danger cfg-run" type="submit">{{template "icon-stop"}}<span class="label-collapse">Stop</span><span class="visually-hidden"> {{$job.Name}}</span></button>

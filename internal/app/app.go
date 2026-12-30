@@ -59,6 +59,10 @@ type App struct {
 	// selfBackupMu keeps the hourly check and a "Back up now" click from
 	// writing the same day's snapshot at once.
 	selfBackupMu sync.Mutex
+
+	// storageCheck asks the storage alert loop to look now rather than at its
+	// next tick. Buffered by one, so asking never blocks.
+	storageCheck chan struct{}
 }
 
 // Open connects the database, unseals the credentials in it, and builds the
@@ -91,6 +95,8 @@ func Open(ctx context.Context, env *config.Env, log *slog.Logger) (*App, error) 
 		Host:    host,
 		baseCtx: context.WithoutCancel(ctx),
 		running: map[string]time.Time{},
+
+		storageCheck: make(chan struct{}, 1),
 	}
 
 	sources, err := st.MongoSourceMap(ctx)

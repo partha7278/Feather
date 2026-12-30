@@ -223,7 +223,7 @@ func TestRowsSurviveTheRoundTripExactly(t *testing.T) {
 		previous = n
 	}
 
-	deleted, err := src.DeleteByIDs(t.Context(), discard(), ids, 40)
+	deleted, err := src.DeleteByIDs(t.Context(), discard(), ids, 40, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestTheFenceKeepsRowsWrittenMidRunOutOfTheRun(t *testing.T) {
 
 	// And a delete naming a key beyond the fence does not reach it.
 	t31 := bson.RawValue{Type: bson.TypeString, Value: mustValue("31")}
-	deleted, err := src.DeleteByIDs(t.Context(), discard(), append(ids, t31), 1000)
+	deleted, err := src.DeleteByIDs(t.Context(), discard(), append(ids, t31), 1000, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -354,7 +354,7 @@ func TestADeleteReappliesTheFilter(t *testing.T) {
 
 	mustExec(t, db, `UPDATE `+schema+`.orders SET status = 'reopened' WHERE id = 1`)
 
-	deleted, err := src.DeleteByIDs(t.Context(), discard(), ids, 1000)
+	deleted, err := src.DeleteByIDs(t.Context(), discard(), ids, 1000, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func TestNonIntegerKeysAndQualifiedFilters(t *testing.T) {
 	if len(lines) != 20 {
 		t.Fatalf("streamed %d rows, want 20", len(lines))
 	}
-	deleted, err := src.DeleteByIDs(t.Context(), discard(), ids, 7)
+	deleted, err := src.DeleteByIDs(t.Context(), discard(), ids, 7, 4)
 	if err != nil || deleted != 20 {
 		t.Fatalf("deleted %d, err %v; want 20", deleted, err)
 	}
@@ -408,7 +408,7 @@ func TestAFilterTypoFailsOnceRatherThanBeingRetried(t *testing.T) {
 	if _, err := src.Fence(t.Context()); err == nil {
 		t.Fatal("a filter naming a missing column was accepted")
 	}
-	if _, err := src.DeleteByIDs(t.Context(), discard(), []bson.RawValue{{Type: bson.TypeString, Value: mustValue("1")}}, 10); err == nil {
+	if _, err := src.DeleteByIDs(t.Context(), discard(), []bson.RawValue{{Type: bson.TypeString, Value: mustValue("1")}}, 10, 4); err == nil {
 		t.Fatal("a delete with a broken filter succeeded")
 	}
 	if elapsed := time.Since(started); elapsed > 5*time.Second {
@@ -451,4 +451,55 @@ func contains(list []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// Each row points at the next one, as a replaced_by column does. Deleted out of
+// key order, a row would go while an older one still referenced it.
+func TestATableThatReferencesItselfIsStillDeletedInOrder(t *testing.T) {
+	db, schema := testDB(t)
+	const rows = 2_000
+	mustExec(t, db, `CREATE TABLE `+schema+`.notes (id bigint PRIMARY KEY, replaced_by bigint REFERENCES `+schema+`.notes (id))`)
+	mustExec(t, db, fmt.Sprintf(`INSERT INTO %s.notes SELECT n, NULLIF(n + 1, %d) FROM generate_series(1, %d) n`, schema, rows+1, rows))
+	mustExec(t, db, `CREATE INDEX ON `+schema+`.notes (replaced_by)`)
+
+	src, err := Bind(t.Context(), db, schema, "notes", ``, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := src.Fence(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	_, ids, _ := drain(t, src, 1000)
+
+	deleted, err := src.DeleteByIDs(t.Context(), discard(), ids, 10, 8)
+	if err != nil || deleted != rows {
+		t.Fatalf("deleted %d, err %v; want %d", deleted, err, rows)
+	}
+}
+
+// Chunks run at once must still take every archived row exactly once, and
+// leave the one that stopped matching.
+func TestParallelDeleteRemovesExactlyTheArchivedRows(t *testing.T) {
+	db, schema := testDB(t)
+	const rows = 5_003
+	mustExec(t, db, `CREATE TABLE `+schema+`.events (id bigint PRIMARY KEY, old boolean NOT NULL)`)
+	mustExec(t, db, fmt.Sprintf(`INSERT INTO %s.events SELECT n, true FROM generate_series(1, %d) n`, schema, rows))
+
+	src, err := Bind(t.Context(), db, schema, "events", `old`, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := src.Fence(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	_, ids, _ := drain(t, src, 1000)
+	mustExec(t, db, `UPDATE `+schema+`.events SET old = false WHERE id = 2500`)
+
+	deleted, err := src.DeleteByIDs(t.Context(), discard(), ids, 100, 8)
+	if err != nil || deleted != rows-1 {
+		t.Fatalf("deleted %d, err %v; want %d", deleted, err, rows-1)
+	}
+	if left := count(t, db, `SELECT count(*) FROM `+schema+`.events`); left != 1 {
+		t.Fatalf("%d rows left, want only the one that changed", left)
+	}
 }

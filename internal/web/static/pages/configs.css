@@ -9,6 +9,7 @@
 .configs-page .cfg-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .configs-page .cfg-name > a { min-width: 0; overflow-wrap: anywhere; }
 .configs-page .cfg-name > .badge { margin: 0; }
+.configs-page .cfg-source .badge { margin-left: 4px; }
 .configs-page .cfg-source { margin-top: 2px; overflow-wrap: anywhere; }
 .configs-page .cfg-dests > div + div { margin-top: 2px; }
 /* A deleting config with one destination: a quiet warning line, not a second pill

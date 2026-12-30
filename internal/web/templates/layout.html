@@ -8,16 +8,16 @@
      a page that reloads itself while a run is in flight is the whole point. */}}
 {{if .Refresh}}<meta http-equiv="refresh" content="{{.Refresh}}">{{end}}
 <title>{{.Title}} · Feather</title>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="{{asset "/static/app.css"}}">
 {{/* Page-only styles. Shared components live in app.css; each file below is
      owned by one group of pages. */}}
-<link rel="stylesheet" href="/static/pages/dashboard.css">
-<link rel="stylesheet" href="/static/pages/configs.css">
-<link rel="stylesheet" href="/static/pages/accounts.css">
-<link rel="stylesheet" href="/static/pages/activity.css">
-<link rel="stylesheet" href="/static/pages/auth.css">
-<link rel="stylesheet" href="/static/pages/imports.css">
-<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<link rel="stylesheet" href="{{asset "/static/pages/dashboard.css"}}">
+<link rel="stylesheet" href="{{asset "/static/pages/configs.css"}}">
+<link rel="stylesheet" href="{{asset "/static/pages/accounts.css"}}">
+<link rel="stylesheet" href="{{asset "/static/pages/activity.css"}}">
+<link rel="stylesheet" href="{{asset "/static/pages/auth.css"}}">
+<link rel="stylesheet" href="{{asset "/static/pages/imports.css"}}">
+<link rel="icon" type="image/svg+xml" href="{{asset "/static/logo.svg"}}">
 </head>
 <body{{with .Nav}} class="page-{{.}}"{{end}}>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -25,14 +25,14 @@
 <div class="shell">
   <nav class="sidebar" aria-label="Main">
     <div class="sidebar-top">
-      {{template "brand" .}}
+      <a class="brand" href="/" aria-label="Feather, go to overview">{{template "logo"}}<span class="brand-text">Feather</span></a>
       <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" hidden>
         <span class="visually-hidden">Menu</span>{{template "icon-menu"}}
       </button>
     </div>
-
     <div class="nav-links" id="nav-links">
-    <div class="nav-section" role="group" aria-label="Operate">
+    <div class="nav-section" role="group" aria-labelledby="nav-operate">
+      <div class="nav-group" id="nav-operate">Operations</div>
       <a class="nav-link {{if eq .Nav "dashboard"}}active{{end}}" href="/"{{if eq .Nav "dashboard"}} aria-current="page"{{end}}>
         {{template "icon-home"}} Overview
       </a>
@@ -62,7 +62,7 @@
       </a>
     </div>
     <div class="nav-section" role="group" aria-labelledby="nav-admin">
-      <div class="nav-group" id="nav-admin">Admin</div>
+      <div class="nav-group" id="nav-admin">Administration</div>
       <a class="nav-link {{if eq .Nav "audit"}}active{{end}}" href="/audit"{{if eq .Nav "audit"}} aria-current="page"{{end}}>
         {{template "icon-shield"}} Audit log
       </a>
@@ -70,7 +70,7 @@
         {{template "icon-settings"}} Settings
       </a>
     </div>
-
+    <div class="sidebar-foot">
       {{/* An ordinary form post, so it works with app.js blocked; with it, the
            switch applies at once and nothing reloads. */}}
       <form class="theme-switch" method="post" action="/theme">
@@ -82,18 +82,17 @@
           <button type="submit" name="theme" value="system" title="Match system" aria-label="Match system" aria-pressed="{{if eq .Theme ""}}true{{else}}false{{end}}">{{template "icon-monitor"}}</button>
         </span>
       </form>
-
-      <div class="sidebar-foot">
-        <span class="avatar" aria-hidden="true">{{slice .User.Email 0 1}}</span>
-        <div class="who">
-          <strong>Administrator</strong>
-          <span title="{{.User.Email}}">{{.User.Email}}</span>
+      <div class="account">
+        <div class="account-who">
+          <span class="account-email" title="{{.User.Email}}">{{.User.Email}}</span>
+          <span class="account-role">Administrator</span>
         </div>
         <form method="post" action="/logout">
           <input type="hidden" name="csrf" value="{{.CSRF}}">
           <button class="btn small ghost icon-only" type="submit" title="Sign out" aria-label="Sign out">{{template "icon-logout"}}</button>
         </form>
       </div>
+    </div>
     </div>
   </nav>
 
@@ -113,7 +112,7 @@
   </div>
 </main>
 {{end}}
-<script src="/static/app.js"></script>
+<script src="{{asset "/static/app.js"}}"></script>
 </body>
 </html>
 

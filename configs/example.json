@@ -11,13 +11,13 @@
     },
     "timestampField": "createdAt"
   },
-  "batch": { "maxDocs": 10000000, "maxBytes": "20GB" },
+  "batch": { "maxDocs": 9900000, "maxBytes": "50GB" },
   "compression": { "codec": "gzip", "level": 6 },
   "output": {
     "keyTemplate": "archive/{db}/{collection}/{yyyy}-{MM}/{config}-{ts}-{runId}-{seq}{ext}"
   },
   "destinations": ["s3-primary", "s3-backup-acct", "oci-cold"],
-  "retention": { "deleteAfterArchive": true, "deleteBatchSize": 5000 },
+  "retention": { "deleteAfterArchive": true, "deleteBatchSize": 5000, "parallelDeletes": 4 },
   "schedule": { "every": "2d", "at": "02:30", "timezone": "Asia/Kolkata" },
   "dryRun": false
 }

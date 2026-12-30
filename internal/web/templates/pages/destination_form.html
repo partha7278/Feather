@@ -7,7 +7,7 @@
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href="/destinations">Destinations</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">{{if $isNew}}New destination{{else}}{{$d.Alias}}{{end}}</span>
     </nav>
-    <h1>{{if $isNew}}Add a backup destination{{else}}{{$d.Alias}}{{if not $d.Enabled}} <span class="badge muted">disabled</span>{{end}}{{end}}</h1>
+    <h1>{{if $isNew}}Add a backup destination{{else}}{{$d.Alias}}{{if not $d.Enabled}} <span class="badge muted">Disabled</span>{{end}}{{end}}</h1>
     <p>{{if $isNew}}An S3 bucket, Oracle Object Storage, or a Google Drive folder; secrets are encrypted before they are stored.{{else}}{{$d.Provider.Label}} · changes apply to every retention config that writes here.{{end}}</p>
   </div>
   {{if not $isNew}}
@@ -24,9 +24,9 @@
 <section class="card acct-access{{if and (not $d.ServiceAccountJSON) (not $d.OAuthRefreshToken)}} pending{{end}}" data-provider-fields="gdrive" aria-labelledby="drive-access-title">
   <div class="acct-access-body">
     <h2 id="drive-access-title">Google Drive access
-      {{if $d.ServiceAccountJSON}}<span class="badge muted">service account</span>
-      {{else if $d.OAuthRefreshToken}}<span class="badge good">connected</span>
-      {{else}}<span class="badge warn">not connected</span>{{end}}
+      {{if $d.ServiceAccountJSON}}<span class="badge muted">Service account</span>
+      {{else if $d.OAuthRefreshToken}}<span class="badge good">Connected</span>
+      {{else}}<span class="badge warn">Not connected</span>{{end}}
     </h2>
     {{if $d.ServiceAccountJSON}}
       <p class="hint">This destination signs in with its service account key. There is nothing to authorise in a browser.</p>
@@ -148,7 +148,7 @@
         <div class="field">
           <div class="acct-label-row">
             <label for="secretAccessKey">Secret access key</label>
-            {{if $d.SecretAccessKey}}<span class="badge good">stored</span>{{end}}
+            {{if $d.SecretAccessKey}}<span class="badge good">Stored</span>{{end}}
           </div>
           <input type="password" id="secretAccessKey" name="secretAccessKey" placeholder="{{if $d.SecretAccessKey}}Stored — type a new one to replace it{{else if $isNew}}Required for non-AWS endpoints{{end}}" autocomplete="new-password"{{if not $isNew}} aria-describedby="secretAccessKey-hint"{{end}}>
           {{if not $isNew}}<p class="hint" id="secretAccessKey-hint">Leave blank to keep the stored key.</p>{{end}}
@@ -157,7 +157,7 @@
       <div class="field">
         <div class="acct-label-row">
           <label for="sessionToken">Session token</label>
-          {{if $d.SessionToken}}<span class="badge good">stored</span>{{end}}
+          {{if $d.SessionToken}}<span class="badge good">Stored</span>{{end}}
         </div>
         <input type="password" id="sessionToken" name="sessionToken" placeholder="{{if $d.SessionToken}}Stored — type a new one to replace it{{else}}Optional{{end}}" autocomplete="new-password" aria-describedby="sessionToken-hint">
         <p class="hint" id="sessionToken-hint">Only for temporary credentials.{{if $d.SessionToken}} Leave blank to keep the stored token.{{end}}</p>
@@ -194,7 +194,7 @@
     </header>
     <div class="section-body">
       <fieldset class="sub-panel">
-        <legend>OAuth client <span class="badge muted">recommended</span></legend>
+        <legend>OAuth client <span class="badge muted">Recommended</span></legend>
         <p class="hint">Signs in as a person and uses their Drive storage.</p>
         <div class="row">
           <div class="field">
@@ -204,7 +204,7 @@
           <div class="field">
             <div class="acct-label-row">
               <label for="oauthClientSecret">OAuth client secret</label>
-              {{if $d.OAuthClientSecret}}<span class="badge good">stored</span>{{end}}
+              {{if $d.OAuthClientSecret}}<span class="badge good">Stored</span>{{end}}
             </div>
             <input type="password" id="oauthClientSecret" name="oauthClientSecret" placeholder="{{if $d.OAuthClientSecret}}Stored — type a new one to replace it{{else}}From the Google Cloud console{{end}}" autocomplete="new-password"{{if $d.OAuthClientSecret}} aria-describedby="oauthClientSecret-hint"{{end}}>
             {{if $d.OAuthClientSecret}}<p class="hint" id="oauthClientSecret-hint">Leave blank to keep the stored secret.</p>{{end}}
@@ -223,7 +223,7 @@
         <div class="field">
           <div class="acct-label-row">
             <label for="serviceAccountJson">Service account key</label>
-            {{if $d.ServiceAccountJSON}}<span class="badge good">stored</span>{{end}}
+            {{if $d.ServiceAccountJSON}}<span class="badge good">Stored</span>{{end}}
           </div>
           <textarea id="serviceAccountJson" name="serviceAccountJson" rows="5" placeholder="{{if $d.ServiceAccountJSON}}Stored — paste a new key to replace it{{else}}Paste the whole downloaded JSON key file{{end}}" autocomplete="off" aria-describedby="serviceAccountJson-hint"></textarea>
           <p class="hint" id="serviceAccountJson-hint">Share the target folder with the key's <code>client_email</code>, with edit access.{{if $d.ServiceAccountJSON}} Leave blank to keep the stored key.{{end}}</p>

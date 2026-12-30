@@ -425,3 +425,46 @@ func TestRedactSecretsStripsCredentialsFromMessages(t *testing.T) {
 		t.Error("a nil error should redact to an empty string")
 	}
 }
+
+func TestParallelDeletesDefaultsAndIsBounded(t *testing.T) {
+	prepare := func(n int) (*JobConfig, error) {
+		job := &JobConfig{
+			Name:         "orders-archive",
+			Source:       Source{MongoSource: "prod", Database: "shop", Collection: "orders"},
+			Destinations: []string{"cold"},
+			Schedule:     Schedule{Every: "1d"},
+			Retention:    Retention{ParallelDeletes: n},
+		}
+		return job, job.Prepare()
+	}
+
+	job, err := prepare(0)
+	if err != nil || job.Retention.ParallelDeletes != DefaultParallelDeletes {
+		t.Errorf("unset became %d, %v, want %d", job.Retention.ParallelDeletes, err, DefaultParallelDeletes)
+	}
+	if _, err := prepare(MaxParallelDeletes); err != nil {
+		t.Errorf("the maximum was refused: %v", err)
+	}
+	if _, err := prepare(MaxParallelDeletes + 1); err == nil {
+		t.Error("a value over the maximum was accepted")
+	}
+}
+
+// A config saved before the setting existed must not look edited once the
+// default is filled in, but a real change must show.
+func TestParallelDeletesOnlyChangesTheFingerprintWhenItIsNotTheDefault(t *testing.T) {
+	job := &JobConfig{Name: "orders-archive"}
+	before := job.ComputeSHA()
+
+	job.Retention.ParallelDeletes = DefaultParallelDeletes
+	if job.ComputeSHA() != before {
+		t.Error("the default changed the fingerprint")
+	}
+	if job.Retention.ParallelDeletes != DefaultParallelDeletes {
+		t.Error("computing the fingerprint changed the config")
+	}
+	job.Retention.ParallelDeletes = DefaultParallelDeletes + 1
+	if job.ComputeSHA() == before {
+		t.Error("a different value did not change the fingerprint")
+	}
+}

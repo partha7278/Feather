@@ -22,7 +22,7 @@
       {{range .Data.Sources}}
         <tr>
           <td class="first">
-            <a href="/mongo/{{.ID}}">{{.Alias}}</a>{{if not .Enabled}}<span class="badge muted">disabled</span>{{end}}
+            <a href="/mongo/{{.ID}}">{{.Alias}}</a>{{if not .Enabled}}<span class="badge muted">Disabled</span>{{end}}
             {{if .Note}}<div class="small dim clamp" title="{{.Note}}">{{.Note}}</div>{{end}}
           </td>
           <td class="acct-where span" data-label="Connection">
@@ -31,10 +31,10 @@
           </td>
           <td class="small acct-check" data-label="Last test">
             {{if .Check.Tested}}
-              <span class="status-dot {{if .Check.OK}}good{{else}}bad{{end}}">{{if .Check.OK}}Reachable{{else}}Failed{{end}}</span> <span class="dim">· {{since .Check.At}}</span>
+              <span class="status {{if .Check.OK}}good{{else}}bad{{end}}">{{if .Check.OK}}Reachable{{else}}Failed{{end}}</span> <span class="dim">· {{since .Check.At}}</span>
               {{if .Check.Error}}<div class="dim clamp" title="{{.Check.Error}}">{{truncate 140 .Check.Error}}</div>{{end}}
             {{else}}
-              <span class="status-dot muted">Not tested</span>
+              <span class="status muted">Not tested</span>
             {{end}}
           </td>
           <td class="small acct-used" data-label="Used by">

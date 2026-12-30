@@ -551,7 +551,7 @@ const jobColumns = `
 	key_template, delete_after_archive, verify_before_delete, delete_batch_size,
 	COALESCE(schedule_cron, ''), COALESCE(schedule_every, ''), COALESCE(schedule_at, ''),
 	schedule_timezone, max_docs_per_run, max_runtime, dry_run, sha256, created_at, updated_at,
-	source_engine, COALESCE(postgres_source_alias, '')`
+	source_engine, COALESCE(postgres_source_alias, ''), parallel_deletes`
 
 // ListJobs returns every retention config, each prepared, and each marked with
 // the reason it cannot run if there is one.
@@ -721,7 +721,7 @@ func (s *Store) SaveJob(ctx context.Context, record *JobRecord) error {
 		nullIfEmpty(job.Schedule.Cron), nullIfEmpty(job.Schedule.Every), nullIfEmpty(job.Schedule.At),
 		job.Schedule.Timezone, job.Limits.MaxDocsPerRun, job.Limits.MaxRuntime.Std().String(),
 		boolToInt(job.DryRun), job.SHA256, job.Source.EngineName(), nullIfEmpty(job.Source.PostgresSource),
-		timeText(now),
+		job.Retention.ParallelDeletes, timeText(now),
 	}
 
 	if record.ID == "" {
@@ -734,8 +734,8 @@ func (s *Store) SaveJob(ctx context.Context, record *JobRecord) error {
 				key_template, delete_after_archive, verify_before_delete, delete_batch_size,
 				schedule_cron, schedule_every, schedule_at, schedule_timezone,
 				max_docs_per_run, max_runtime, dry_run, sha256, source_engine, postgres_source_alias,
-				updated_at, id, created_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+				parallel_deletes, updated_at, id, created_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			append(args, record.ID, timeText(now))...)
 	} else {
 		record.UpdatedAt = now
@@ -747,7 +747,7 @@ func (s *Store) SaveJob(ctx context.Context, record *JobRecord) error {
 				delete_after_archive = ?, verify_before_delete = ?, delete_batch_size = ?,
 				schedule_cron = ?, schedule_every = ?, schedule_at = ?, schedule_timezone = ?,
 				max_docs_per_run = ?, max_runtime = ?, dry_run = ?, sha256 = ?, source_engine = ?,
-				postgres_source_alias = ?, updated_at = ?
+				postgres_source_alias = ?, parallel_deletes = ?, updated_at = ?
 			WHERE id = ?`, append(args, record.ID)...)
 	}
 	if err != nil {
@@ -865,7 +865,8 @@ func scanJob(row interface{ Scan(...any) error }) (JobRecord, error) {
 		&job.Compression.Codec, &job.Compression.Level, &job.Output.Format, &job.Output.KeyTemplate,
 		&deleteAfter, &verify, &job.Retention.DeleteBatchSize, &job.Schedule.Cron, &job.Schedule.Every,
 		&job.Schedule.At, &job.Schedule.Timezone, &job.Limits.MaxDocsPerRun, &maxRuntime,
-		&dryRun, &job.SHA256, &createdAt, &updatedAt, &engine, &job.Source.PostgresSource); err != nil {
+		&dryRun, &job.SHA256, &createdAt, &updatedAt, &engine, &job.Source.PostgresSource,
+		&job.Retention.ParallelDeletes); err != nil {
 		return record, err
 	}
 	// MongoDB is stored by name but held as the empty default, so a config's

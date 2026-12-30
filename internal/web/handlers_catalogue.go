@@ -41,6 +41,12 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	activity, err := s.app.Store.DailyActivity(r.Context(), time.Now(), activityDays)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+
 	// Leases rather than this process's own map, so a run started by another
 	// feather against the same database still reads as running here.
 	running, err := s.app.Store.RunningConfigs(r.Context())
@@ -65,6 +71,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		Data: map[string]any{
 			"Totals":   totals,
 			"Recent":   recent,
+			"Activity": newActivityChart(activity),
 			"Usage":    usage,
 			"Jobs":     jobs,
 			"NextRuns": nextRuns,

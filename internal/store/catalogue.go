@@ -511,12 +511,14 @@ func (s *Store) Totals(ctx context.Context) (Totals, error) {
 			(SELECT COUNT(*) FROM destinations WHERE enabled = 1),
 			(SELECT COUNT(*) FROM mongo_sources WHERE enabled = 1),
 			(SELECT COUNT(*) FROM postgres_sources WHERE enabled = 1),
-			(SELECT COUNT(*) FROM feather_artifacts),
-			(SELECT COALESCE(SUM(doc_count), 0) FROM feather_artifacts),
-			(SELECT COALESCE(SUM(deleted_count), 0) FROM feather_artifacts),
-			(SELECT COALESCE(SUM(bytes_compressed), 0) FROM feather_artifacts),
+			a.files, a.docs, a.deleted, a.bytes,
 			(SELECT COUNT(*) FROM feather_runs WHERE status IN ('failed','partial')),
-			(SELECT COUNT(*) FROM feather_runs WHERE started_at >= ?)`,
+			(SELECT COUNT(*) FROM feather_runs WHERE started_at >= ?)
+		FROM (
+			SELECT COUNT(*) AS files, COALESCE(SUM(doc_count), 0) AS docs,
+			       COALESCE(SUM(deleted_count), 0) AS deleted, COALESCE(SUM(bytes_compressed), 0) AS bytes
+			FROM feather_artifacts
+		) a`,
 		timeText(time.Now().Add(-24*time.Hour))).
 		Scan(&t.Configs, &t.EnabledJobs, &t.Destinations, &t.MongoSources, &t.PostgresSources, &t.Artifacts,
 			&t.DocsArchived, &t.DocsDeleted, &t.BytesStored, &t.FailedRuns, &t.RunsLast24h)

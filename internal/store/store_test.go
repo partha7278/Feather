@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -125,7 +126,11 @@ func TestDeletingAnAccountInUseIsRefused(t *testing.T) {
 func TestJobRoundTripPreservesEverything(t *testing.T) {
 	st, ctx := testStore(t)
 	seedAccounts(t, st, ctx)
-	record := seedJob(t, st, ctx, "orders-archive", true)
+	record := JobRecord{Config: newTestJob("orders-archive", true)}
+	record.Config.Retention.ParallelDeletes = 7
+	if err := st.SaveJob(ctx, &record); err != nil {
+		t.Fatal(err)
+	}
 
 	loaded, err := st.JobByName(ctx, "orders-archive")
 	if err != nil {
@@ -138,6 +143,9 @@ func TestJobRoundTripPreservesEverything(t *testing.T) {
 	}
 	if !job.Retention.DeleteAfterArchive {
 		t.Fatal("the deletion flag did not survive the round trip")
+	}
+	if got := job.Retention.ParallelDeletes; got != 7 {
+		t.Fatalf("parallel deletes is %d, want 7", got)
 	}
 	if got := job.Output.KeyTemplate; got != "archive/{db}/{collection}/{config}-{runId}-{seq}{ext}" {
 		t.Fatalf("file name template is %q", got)
@@ -153,6 +161,39 @@ func TestJobRoundTripPreservesEverything(t *testing.T) {
 	}
 	if loaded.ID != record.ID {
 		t.Fatal("saving twice created a second row")
+	}
+}
+
+// Updating takes a different statement from inserting.
+func TestUpdatingAJobSavesParallelDeletes(t *testing.T) {
+	st, ctx := testStore(t)
+	seedAccounts(t, st, ctx)
+	record := seedJob(t, st, ctx, "orders-archive", true)
+
+	record.Config.Retention.ParallelDeletes = 2
+	if err := st.SaveJob(ctx, &record); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := st.JobByID(ctx, record.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := loaded.Config.Retention.ParallelDeletes; got != 2 {
+		t.Fatalf("parallel deletes is %d, want 2", got)
+	}
+}
+
+// Configs from before the setting get their value from the migration, which
+// cannot refer to the Go constant.
+func TestTheMigratedParallelDeletesDefaultMatchesTheConfigDefault(t *testing.T) {
+	st, ctx := testStore(t)
+	var got string
+	if err := st.db.QueryRowContext(ctx,
+		`SELECT dflt_value FROM pragma_table_info('job_configs') WHERE name = 'parallel_deletes'`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if want := strconv.Itoa(config.DefaultParallelDeletes); got != want {
+		t.Fatalf("the column defaults to %s, the config to %s", got, want)
 	}
 }
 

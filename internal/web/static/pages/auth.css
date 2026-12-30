@@ -9,7 +9,7 @@
   padding: 0 0 24px;
   text-align: center;
 }
-.centred .brand .logo { width: 40px; height: 40px; border-radius: 10px; box-shadow: var(--shadow-xs); }
+.centred .brand .logo { width: 40px; height: 40px; }
 .centred .brand .brand-text { display: flex; flex-direction: column; align-items: center; gap: 0; font-size: 16px; line-height: 24px; }
 .centred .brand .brand-text small { font-size: 12px; line-height: 16px; }
 
@@ -23,8 +23,6 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--brand);
 }
 
@@ -65,7 +63,7 @@
   color: var(--bad);
 }
 .error-mark svg { width: 20px; height: 20px; }
-.error-card h2, .centred .error-card h2 { margin: 0 0 8px; font-size: 20px; line-height: 28px; letter-spacing: -0.02em; }
+.error-card h2, .centred .error-card h2 { margin: 0 0 8px; font-size: 20px; line-height: 28px; letter-spacing: -0.01em; }
 .error-message { margin: 0 0 24px; font-size: 14px; line-height: 1.6; color: var(--text-dim); }
 .error-card pre.error-detail { margin: -8px 0 24px; font-size: 12px; white-space: pre-wrap; overflow-wrap: break-word; }
 
@@ -81,7 +79,6 @@
 
 .settings-section .section-body > .field:last-child,
 .settings-section .section-body > .row:last-child > .field { margin-bottom: 0; }
-.settings-narrow { max-width: 640px; }
 
 /* Storage: label on the left, the path in mono on the right; long paths wrap
    inside their own column. */
@@ -118,6 +115,7 @@
 
 /* Administrators: table first, then the add form as a section of its own. */
 .settings-admins td { white-space: nowrap; }
+.settings-admins .card-head, .settings-admins .table-wrap th:first-child, .settings-admins .table-wrap td:first-child { padding-left: 20px; }
 .settings-admins .table-wrap { border-bottom: 1px solid var(--border-soft); }
 .settings-admins .admin-who { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; }
 .settings-admins .avatar {
@@ -127,7 +125,7 @@
   background: var(--brand-soft);
   border: 1px solid var(--brand-line);
   color: var(--brand);
-  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  font-size: 12px; font-weight: 600; text-transform: uppercase;
 }
 
 /* --- popup forms (Export / Import): shared dialog styles live in app.css --- */

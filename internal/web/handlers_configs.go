@@ -281,6 +281,7 @@ func jobFromForm(f *form) (*config.JobConfig, error) {
 			DeleteAfterArchive: f.Bool("deleteAfterArchive"),
 			VerifyBeforeDelete: &verify,
 			DeleteBatchSize:    f.Int("deleteBatchSize", 5000),
+			ParallelDeletes:    f.Int("parallelDeletes", config.DefaultParallelDeletes),
 		},
 		Schedule: config.Schedule{
 			Timezone: f.String("timezone"),

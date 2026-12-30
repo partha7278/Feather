@@ -130,12 +130,12 @@ func (s *TableSource) OpenCursor(_ context.Context, fetchSize int32) (source.Str
 // after a lost response deletes nothing the first attempt did not, because the
 // rows it names are gone: the delete is idempotent, and the only cost is the
 // same undercount a lost response causes anyway.
-func (s *TableSource) DeleteByIDs(ctx context.Context, log *slog.Logger, ids []bson.RawValue, chunkSize int) (int64, error) {
+//
+// Up to parallel chunks run at once, except on a table with a foreign key to
+// itself: see referencesItself.
+func (s *TableSource) DeleteByIDs(ctx context.Context, log *slog.Logger, ids []bson.RawValue, chunkSize, parallel int) (int64, error) {
 	if len(ids) == 0 {
 		return 0, nil
-	}
-	if chunkSize <= 0 {
-		chunkSize = 5000
 	}
 
 	keys := make([]string, len(ids))
@@ -147,29 +147,54 @@ func (s *TableSource) DeleteByIDs(ctx context.Context, log *slog.Logger, ids []b
 		keys[i] = key
 	}
 
-	var deleted int64
-	for start := 0; start < len(keys); start += chunkSize {
-		chunk := keys[start:min(start+chunkSize, len(keys))]
+	if parallel > 1 {
+		selfRef, err := s.referencesItself(ctx)
+		if err != nil {
+			return 0, err
+		}
+		if selfRef {
+			log.Info("table has a foreign key to itself, deleting one chunk at a time", "table", s.table.ident)
+			parallel = 1
+		}
+	}
 
-		args := []any{chunk}
+	deleted, err := source.DeleteChunks(ctx, len(keys), chunkSize, parallel, func(ctx context.Context, start, end int) (int64, error) {
+		args := []any{keys[start:end]}
 		query := fmt.Sprintf(`DELETE FROM %s WHERE %s = ANY ($1::text[]::%s[]) AND %s`,
 			s.table.ident, s.table.pk, s.table.pkType, s.where(&args))
 
+		var n int64
 		err := retry.Do(ctx, log, retry.DefaultPolicy, "delete archived rows", func(ctx context.Context) error {
 			tag, err := s.db.Exec(ctx, query, args...)
 			if err != nil {
 				return classify(err)
 			}
-			deleted += tag.RowsAffected()
+			n = tag.RowsAffected()
 			return nil
 		})
-		if err != nil {
-			// The count goes back with the error: earlier chunks really are
-			// deleted, and the catalogue has to say so.
-			return deleted, fmt.Errorf("deleting archived rows from %s: %w", s.table.ident, err)
-		}
+		return n, err
+	})
+	if err != nil {
+		return deleted, fmt.Errorf("deleting archived rows from %s: %w", s.table.ident, err)
 	}
 	return deleted, nil
+}
+
+// referencesItself reports whether a foreign key on the table points back at
+// it. Chunks go in key order, so a row whose newer replacement is in a later
+// chunk is gone before the replacement is deleted. Deleted in parallel, the
+// replacement could go first, and the constraint would fail the run.
+func (s *TableSource) referencesItself(ctx context.Context) (bool, error) {
+	var found bool
+	err := s.db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM pg_constraint
+			WHERE contype = 'f' AND conrelid = $1::text::regclass AND confrelid = conrelid
+		)`, s.table.ident).Scan(&found)
+	if err != nil {
+		return false, fmt.Errorf("reading the foreign keys of %s: %w", s.table.ident, err)
+	}
+	return found, nil
 }
 
 // rowStream pages through the table by key. Each page is one statement in its

@@ -23,7 +23,7 @@
 
 .acct-check { min-width: 12rem; }
 .acct-check .clamp { margin-top: 4px; max-width: 34ch; }
-.acct-check .status-dot + .dim { white-space: nowrap; }
+.acct-check .status + .dim { white-space: nowrap; }
 .acct-check > .dim:not(.clamp) { margin-top: 4px; max-width: 30ch; }
 .acct-used { min-width: 6rem; max-width: 12rem; color: var(--text-dim); }
 
@@ -77,9 +77,9 @@
   gap: 16px 24px;
   flex-wrap: wrap;
   margin-bottom: 16px;
-  padding: 20px 24px;
+  padding: 16px 20px;
 }
-.acct-access.pending { border-left: 3px solid var(--warn); padding-left: 22px; }
+.acct-access.pending { border-left: 3px solid var(--warn); padding-left: 18px; }
 .acct-access-body { flex: 1 1 360px; min-width: 0; }
 .acct-access h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; }
 .acct-access h2 .badge { font-weight: 500; }
@@ -95,8 +95,6 @@
   color: var(--text-faint);
   font-size: 12px;
   line-height: 16px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 .acct-or::before, .acct-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .section-body > fieldset.sub-panel:has(+ .acct-or) { margin-bottom: 0; }
