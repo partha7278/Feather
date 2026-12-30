@@ -402,39 +402,194 @@
     applyEngine();
   }
 
-  if (source && database && collection) {
-    var fill = function (listId, names) {
-      var list = document.getElementById(listId);
-      if (!list) return;
-      list.innerHTML = "";
-      (names || []).forEach(function (name) {
-        var option = document.createElement("option");
-        option.value = name;
+  // Each name field becomes a combobox: opening it lists every name, typing
+  // narrows the list, and a name that is not listed is still accepted. A
+  // <datalist> cannot do this: it hides everything that does not match the
+  // name already in the field. Without this script they are plain text fields.
+  //
+  // request() returns {url, key} to look up, or {message} when it cannot yet.
+  var combobox = function (input, request) {
+    var known = {};      // url -> names, shown while a fresh lookup runs
+    var failed = {};     // url -> why the last lookup did not work
+    var active = -1;
+    var filtering = false;
+    var choosing = false;
+
+    var wrap = document.createElement("div");
+    wrap.className = "combo";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+
+    var popup = document.createElement("div");
+    popup.className = "combo-popup";
+    popup.hidden = true;
+    var list = document.createElement("div");
+    list.id = input.id + "-listbox";
+    list.setAttribute("role", "listbox");
+    var label = document.querySelector('label[for="' + input.id + '"]');
+    if (label) {
+      label.id = label.id || input.id + "-label";
+      list.setAttribute("aria-labelledby", label.id);
+    }
+    var status = document.createElement("p");
+    status.className = "combo-status";
+    status.setAttribute("role", "status");
+    popup.appendChild(list);
+    popup.appendChild(status);
+    wrap.appendChild(popup);
+
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("aria-controls", list.id);
+
+    var setActive = function (index) {
+      active = index;
+      [].forEach.call(list.children, function (option, i) {
+        option.classList.toggle("active", i === index);
+      });
+      var option = list.children[index];
+      if (option) {
+        input.setAttribute("aria-activedescendant", option.id);
+        option.scrollIntoView({ block: "nearest" });
+      } else {
+        input.removeAttribute("aria-activedescendant");
+      }
+    };
+
+    var render = function () {
+      var wanted = request();
+      var typed = input.value.trim();
+      var names = (wanted.url && known[wanted.url]) || [];
+      var shown = !filtering ? names : names.filter(function (name) {
+        return name.toLowerCase().indexOf(typed.toLowerCase()) >= 0;
+      });
+
+      list.textContent = "";
+      shown.forEach(function (name, i) {
+        var option = document.createElement("div");
+        option.id = list.id + "-" + i;
+        option.className = "combo-option";
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", name === typed ? "true" : "false");
+        option.textContent = name;
         list.appendChild(option);
       });
+      list.hidden = !shown.length;
+
+      var message = "";
+      if (wanted.message) message = wanted.message;
+      else if (failed[wanted.url]) message = "Could not load the list: " + failed[wanted.url] + " You can still type a name.";
+      else if (!known[wanted.url]) message = "Loading…";
+      else if (!names.length) message = "Nothing found. You can still type a name.";
+      else if (!shown.length) message = "No match. The name will be used as typed.";
+      status.textContent = message;
+      status.hidden = !message;
+
+      setActive(filtering ? -1 : shown.indexOf(typed));
     };
 
-    var loadDatabases = function () {
-      if (!source.value) return;
-      fetch("/api/collections?source=" + encodeURIComponent(source.value))
+    var load = function () {
+      var wanted = request();
+      if (!wanted.url) return;
+      var settle = function (names, error) {
+        var before = JSON.stringify([known[wanted.url], failed[wanted.url]]);
+        if (names) known[wanted.url] = names;
+        failed[wanted.url] = error;
+        // The account or database may have changed while this was running, and
+        // an unchanged list must not lose the highlighted option.
+        if (popup.hidden || request().url !== wanted.url) return;
+        if (JSON.stringify([known[wanted.url], error]) !== before) render();
+      };
+      fetch(wanted.url)
         .then(function (r) { return r.json(); })
-        .then(function (body) { fill("database-options", body.databases); })
-        .catch(function () { /* the field is free text; a failed lookup is not fatal */ });
+        .then(function (body) {
+          if (body.error) settle(null, String(body.error).replace(/[.\s]*$/, "."));
+          else settle(body[wanted.key] || []);
+        })
+        .catch(function () { settle(null, "the lookup failed."); });
     };
 
-    var loadCollections = function () {
-      if (!source.value || !database.value) return;
-      fetch("/api/collections?source=" + encodeURIComponent(source.value) +
-            "&database=" + encodeURIComponent(database.value))
-        .then(function (r) { return r.json(); })
-        .then(function (body) { fill("collection-options", body.collections); })
-        .catch(function () {});
+    var open = function () {
+      if (!popup.hidden) return;
+      popup.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      var box = input.getBoundingClientRect();
+      var below = window.innerHeight - box.bottom;
+      popup.classList.toggle("above", below < 300 && box.top > below);
+      render();
+      load();
     };
 
-    source.addEventListener("change", function () { loadDatabases(); loadCollections(); });
-    database.addEventListener("change", loadCollections);
-    database.addEventListener("focus", loadDatabases);
-    collection.addEventListener("focus", loadCollections);
-    if (source.value) { loadDatabases(); loadCollections(); }
+    var close = function () {
+      popup.hidden = true;
+      filtering = false;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    };
+
+    var choose = function (name) {
+      input.value = name;
+      close();
+      // The file name preview and the unsaved-changes check listen for these.
+      choosing = true;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      choosing = false;
+    };
+
+    input.addEventListener("click", function () {
+      if (popup.hidden) open(); else close();
+    });
+    input.addEventListener("input", function () {
+      if (choosing) return;
+      filtering = input.value.trim() !== "";
+      if (popup.hidden) open(); else render();
+    });
+    input.addEventListener("blur", close);
+    input.addEventListener("keydown", function (event) {
+      if (event.isComposing) return;
+      var count = list.children.length;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (popup.hidden) { open(); return; }
+        if (!count) return;
+        if (event.key === "ArrowDown") setActive((active + 1) % count);
+        else setActive(active <= 0 ? count - 1 : active - 1);
+      } else if (event.key === "Enter" && !popup.hidden && list.children[active]) {
+        event.preventDefault();
+        choose(list.children[active].textContent);
+      } else if (event.key === "Escape" && !popup.hidden) {
+        event.preventDefault();
+        close();
+      }
+    });
+    // Keeps focus in the field, so a click in the list (or on its scrollbar)
+    // does not blur it and close the list first.
+    popup.addEventListener("mousedown", function (event) { event.preventDefault(); });
+    popup.addEventListener("click", function (event) {
+      var option = event.target.closest(".combo-option");
+      if (option) choose(option.textContent);
+    });
+  };
+
+  if (source && database && collection) {
+    var lookup = "/api/collections?source=";
+
+    combobox(database, function () {
+      if (!source.value) return { message: "Choose an account first." };
+      return { url: lookup + encodeURIComponent(source.value), key: "databases" };
+    });
+
+    combobox(collection, function () {
+      if (!source.value) return { message: "Choose an account first." };
+      // A blank schema means public, as its placeholder says.
+      var name = database.value.trim() || database.placeholder;
+      if (!name) return { message: "Choose a database first." };
+      return {
+        url: lookup + encodeURIComponent(source.value) + "&database=" + encodeURIComponent(name),
+        key: "collections"
+      };
+    });
   }
 })();

@@ -806,7 +806,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--f
 input[readonly], input:disabled, select:disabled, textarea:disabled { background: var(--surface-3); color: var(--text-dim); }
 input:user-invalid, textarea:user-invalid { border-color: var(--bad); }
 
-select {
+select, .combo > input[type="text"] {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 32px;
@@ -816,6 +816,30 @@ select {
   background-size: 16px;
   cursor: pointer;
 }
+
+/* A text field with a list of names, built by app.js. */
+.combo { position: relative; }
+.combo > input[type="text"] { cursor: text; }
+.combo-popup {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  max-height: 264px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+}
+.combo-popup.above { top: auto; bottom: calc(100% + 4px); }
+.combo-option { padding: 6px 10px; border-radius: var(--radius-xs); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; cursor: pointer; }
+.combo-option:hover, .combo-option.active { background: var(--hover); }
+.combo-option[aria-selected="true"] { background: var(--brand-soft); color: var(--brand); font-weight: 500; }
+.combo-option[aria-selected="true"].active { box-shadow: inset 0 0 0 1px var(--brand-line); }
+.combo-status { margin: 0; padding: 6px 10px; font-size: 12px; line-height: 20px; color: var(--text-dim); overflow-wrap: anywhere; }
 
 input[type="checkbox"] {
   appearance: none;
@@ -1194,6 +1218,7 @@ td > .copies { min-width: 280px; }
   input[type="checkbox"]::after { width: 10px; height: 5.5px; }
   details > summary { padding: 6px 0; }
   .menu-item { height: 40px; }
+  .combo-option { padding: 10px; }
 }
 
 /* --- narrow screens ------------------------------------------------------ */

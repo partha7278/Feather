@@ -81,13 +81,11 @@
         </div>
         <div class="field">
           <label for="targetDatabase">Database</label>
-          <input type="text" id="targetDatabase" name="targetDatabase" value="{{$f.TargetDatabase}}" required list="database-options" data-database>
-          <datalist id="database-options"></datalist>
+          <input type="text" id="targetDatabase" name="targetDatabase" value="{{$f.TargetDatabase}}" required autocomplete="off" data-database>
         </div>
         <div class="field">
           <label for="targetCollection">Collection</label>
-          <input type="text" id="targetCollection" name="targetCollection" value="{{$f.TargetCollection}}" required list="collection-options" data-collection>
-          <datalist id="collection-options"></datalist>
+          <input type="text" id="targetCollection" name="targetCollection" value="{{$f.TargetCollection}}" required autocomplete="off" data-collection>
         </div>
       </div>
       <p class="hint">The account needs write access to this database — the <code>readWrite</code> role, or more. A read-only account fails on the first batch, and a dry run cannot tell.</p>

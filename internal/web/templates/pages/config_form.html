@@ -108,13 +108,11 @@
         </div>
         <div class="field">
           <label for="database" data-label-mongodb="Database" data-label-postgres="Schema">{{if $pg}}Schema{{else}}Database{{end}}</label>
-          <input type="text" id="database" name="database" value="{{$job.Source.Database}}" {{if not $pg}}required{{end}} list="database-options" data-database placeholder="{{if $pg}}public{{end}}">
-          <datalist id="database-options"></datalist>
+          <input type="text" id="database" name="database" value="{{$job.Source.Database}}" {{if not $pg}}required{{end}} autocomplete="off" data-database placeholder="{{if $pg}}public{{end}}">
         </div>
         <div class="field">
           <label for="collection" data-label-mongodb="Collection" data-label-postgres="Table">{{if $pg}}Table{{else}}Collection{{end}}</label>
-          <input type="text" id="collection" name="collection" value="{{$job.Source.Collection}}" required list="collection-options" data-collection>
-          <datalist id="collection-options"></datalist>
+          <input type="text" id="collection" name="collection" value="{{$job.Source.Collection}}" required autocomplete="off" data-collection>
         </div>
       </div>
 

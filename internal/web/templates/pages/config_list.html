@@ -28,7 +28,6 @@
         {{$last := index $.Data.Latest $job.Name}}
         {{$running := index $.Data.Running $job.Name}}
         {{$deletes := $job.Retention.DeleteAfterArchive}}
-        {{$dryFirst := or $deletes $last.StartedAt.IsZero}}
         <tr>
           <td class="first cfg-cell">
             <div class="cfg-name">
@@ -82,41 +81,26 @@
                 <button class="btn small danger cfg-run" type="submit">{{template "icon-stop"}}<span class="label-collapse">Stop</span><span class="visually-hidden"> {{$job.Name}}</span></button>
               </form>
             {{else}}
-              {{if $dryFirst}}
-              <form method="post" action="/configs/{{.ID}}/run">
+              <form method="post" action="/configs/{{.ID}}/run" data-confirm="{{if $deletes}}Run {{$job.Name}} now? Matching records will be archived and then DELETED from {{if $job.Source.IsPostgres}}PostgreSQL{{else}}MongoDB{{end}}.{{else if $last.StartedAt.IsZero}}Run {{$job.Name}} now? It has never run — a dry run first shows what it selects.{{else}}Run {{$job.Name}} now?{{end}}">
                 <input type="hidden" name="csrf" value="{{$.CSRF}}">
-                <input type="hidden" name="dryRun" value="1">
-                <button class="btn small cfg-run" type="submit">{{template "icon-flask"}}<span class="label-collapse">Dry run</span><span class="visually-hidden"> {{$job.Name}}</span></button>
+                <button class="btn small cfg-run{{if $deletes}} danger{{end}}" type="submit">{{template "icon-play"}}<span class="label-collapse">Run now</span><span class="visually-hidden"> {{$job.Name}}</span></button>
               </form>
-              {{else}}
-              <form method="post" action="/configs/{{.ID}}/run" data-confirm="Run {{$job.Name}} now?">
-                <input type="hidden" name="csrf" value="{{$.CSRF}}">
-                <button class="btn small cfg-run" type="submit">{{template "icon-play"}}<span class="label-collapse">Run</span><span class="visually-hidden"> {{$job.Name}}</span></button>
-              </form>
-              {{end}}
             {{end}}
-            <form method="post" action="/configs/{{.ID}}/delete" data-confirm="Delete the config {{$job.Name}}? Its archives and run history are kept.">
-              <input type="hidden" name="csrf" value="{{$.CSRF}}">
-              <button class="btn small danger" type="submit">{{template "icon-trash"}}<span class="label-collapse">Delete</span><span class="visually-hidden"> {{$job.Name}}</span></button>
-            </form>
+            <a class="btn small" href="/configs/{{.ID}}">{{template "icon-pencil"}}<span class="label-collapse">Edit</span><span class="visually-hidden"> {{$job.Name}}</span></a>
             <details class="row-menu">
               <summary class="btn small ghost icon-only" aria-label="More actions for {{$job.Name}}" title="More actions">{{template "icon-more"}}</summary>
               <div class="menu" role="menu">
-                <a class="menu-item" href="/configs/{{.ID}}" role="menuitem">{{template "icon-pencil"}}Edit</a>
                 {{if not $running}}
-                {{if $dryFirst}}
-                <form method="post" action="/configs/{{.ID}}/run" data-confirm="{{if $deletes}}Run {{$job.Name}} now? Matching records will be archived and then DELETED from {{if $job.Source.IsPostgres}}PostgreSQL{{else}}MongoDB{{end}}.{{else}}Run {{$job.Name}} now? It has never run — a dry run first shows what it selects.{{end}}">
-                  <input type="hidden" name="csrf" value="{{$.CSRF}}">
-                  <button class="menu-item{{if $deletes}} danger{{end}}" type="submit" role="menuitem">{{template "icon-play"}}{{if $deletes}}Run now (deletes){{else}}Run now{{end}}</button>
-                </form>
-                {{else}}
                 <form method="post" action="/configs/{{.ID}}/run">
                   <input type="hidden" name="csrf" value="{{$.CSRF}}">
                   <input type="hidden" name="dryRun" value="1">
                   <button class="menu-item" type="submit" role="menuitem">{{template "icon-flask"}}Dry run</button>
                 </form>
                 {{end}}
-                {{end}}
+                <form method="post" action="/configs/{{.ID}}/delete" data-confirm="Delete the config {{$job.Name}}? Its archives and run history are kept.">
+                  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                  <button class="menu-item danger" type="submit" role="menuitem">{{template "icon-trash"}}Delete</button>
+                </form>
               </div>
             </details>
           </td>

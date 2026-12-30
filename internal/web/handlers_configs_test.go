@@ -200,21 +200,35 @@ func TestPausingAndResumingAConfig(t *testing.T) {
 	}
 }
 
-// Delete sits in the row itself, not inside the ⋯ menu, and asks first.
-func TestConfigListShowsADeleteButton(t *testing.T) {
+// Run now and Edit sit in the row itself; Dry run and Delete are inside the ⋯
+// menu, and Delete asks first.
+func TestConfigListRowAndMenuActions(t *testing.T) {
 	server := testServer(t)
 	createAdmin(t, server)
 	session := signIn(t, server)
 	_, _, jobID := seedData(t, server)
 
 	body := get(t, server, "/configs", session).Body.String()
-	form := strings.Index(body, `action="/configs/`+jobID+`/delete" data-confirm="Delete the config orders-archive?`)
+	run := strings.Index(body, `action="/configs/`+jobID+`/run" data-confirm="Run orders-archive now?`)
 	menu := strings.Index(body, `<details class="row-menu">`)
-	if form < 0 {
-		t.Fatal("the config list has no delete button that asks for confirmation")
+	remove := strings.Index(body, `action="/configs/`+jobID+`/delete" data-confirm="Delete the config orders-archive?`)
+	edit := strings.Index(body, `<a class="btn small" href="/configs/`+jobID+`">`)
+	dryRun := strings.Index(body, `name="dryRun"`)
+	if run < 0 || edit < 0 || menu < 0 || dryRun < 0 || remove < 0 {
+		t.Fatalf("missing from the config list: run now at %d, edit at %d, menu at %d, dry run at %d, delete at %d",
+			run, edit, menu, dryRun, remove)
 	}
-	if menu < 0 || form > menu {
-		t.Error("the delete button is hidden inside the row menu")
+	if edit > menu {
+		t.Error("the edit button is hidden inside the row menu")
+	}
+	if dryRun < menu {
+		t.Error("the dry run button is in the row instead of the menu")
+	}
+	if run > menu {
+		t.Error("the run now button is hidden inside the row menu")
+	}
+	if remove < menu {
+		t.Error("the delete button is in the row instead of the menu")
 	}
 }
 
