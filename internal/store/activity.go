@@ -27,15 +27,10 @@ func (s *Store) DailyActivity(ctx context.Context, now time.Time, days int) ([]D
 		return nil, nil
 	}
 	loc := now.Location()
-	year, month, day := now.Date()
-
+	dates, index := calendarDays(now, days)
 	out := make([]DayActivity, days)
-	index := make(map[string]int, days)
 	for i := range out {
-		// time.Date normalises the day, so this is right across month ends and
-		// across daylight saving changes, where adding 24 hours is not.
-		out[i].Day = time.Date(year, month, day-(days-1-i), 0, 0, 0, 0, loc)
-		index[out[i].Day.Format(time.DateOnly)] = i
+		out[i].Day = dates[i]
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
@@ -72,4 +67,19 @@ func (s *Store) DailyActivity(ctx context.Context, now time.Time, days int) ([]D
 		out[i].BytesStored += bytes
 	}
 	return out, rows.Err()
+}
+
+// calendarDays lists the given number of days ending with the one now falls in,
+// oldest first, and maps each date to its place in the list.
+func calendarDays(now time.Time, days int) ([]time.Time, map[string]int) {
+	year, month, day := now.Date()
+	dates := make([]time.Time, days)
+	index := make(map[string]int, days)
+	for i := range dates {
+		// time.Date normalises the day, so this is right across month ends and
+		// across daylight saving changes, where adding 24 hours is not.
+		dates[i] = time.Date(year, month, day-(days-1-i), 0, 0, 0, 0, now.Location())
+		index[dates[i].Format(time.DateOnly)] = i
+	}
+	return dates, index
 }

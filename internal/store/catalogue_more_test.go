@@ -88,6 +88,34 @@ func TestUpdateRunProgressMakesCountersVisibleMidRun(t *testing.T) {
 	}
 }
 
+// A stage change carries the counters with it: a run that moved on to deleting
+// used to show the numbers from partway through its fetch, and nothing archived.
+func TestUpdateRunPhaseSavesTheCounters(t *testing.T) {
+	st, ctx := testStore(t)
+
+	run := &Run{ConfigName: "orders", Database: "shop", Collection: "orders", FilterJSON: "{}",
+		Trigger: TriggerUI, Host: "test"}
+	if err := st.StartRun(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	run.DocsMatched, run.DocsScanned, run.DocsArchived = 1000, 1000, 1000
+	run.BytesRaw, run.BytesCompressed = 9000, 1200
+	if err := st.UpdateRunPhase(ctx, run, PhaseDeleting); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := st.Run(ctx, run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Phase != PhaseDeleting {
+		t.Errorf("phase is %q, want %q", got.Phase, PhaseDeleting)
+	}
+	if got.DocsMatched != 1000 || got.DocsScanned != 1000 || got.DocsArchived != 1000 || got.BytesStored != 1200 {
+		t.Errorf("counters are %+v", got)
+	}
+}
+
 func TestMarkDestinationFailedRecordsTheCauseUntilARetrySucceeds(t *testing.T) {
 	st, ctx := testStore(t)
 	run := recordRun(t, st, ctx, "orders", RunPartial, false, time.Now().UTC())

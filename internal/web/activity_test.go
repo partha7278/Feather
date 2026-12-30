@@ -17,7 +17,7 @@ func TestActivityChartScalesToARoundMaximum(t *testing.T) {
 	days := make([]store.DayActivity, activityDays)
 	days[3] = store.DayActivity{Runs: 1, FailedRuns: 1}
 	days[10] = store.DayActivity{Runs: 1, DocsArchived: 150, BytesStored: 7}
-	days[29] = store.DayActivity{Runs: 2, DocsArchived: 300, BytesStored: 5}
+	days[29] = store.DayActivity{Runs: 2, DocsArchived: 300, DocsDeleted: 100, BytesStored: 5}
 
 	chart := newActivityChart(days)
 	if chart.Top != "400" || chart.Middle != "200" {
@@ -28,6 +28,9 @@ func TestActivityChartScalesToARoundMaximum(t *testing.T) {
 	}
 	if chart.Bars[29].Height != 75 || chart.Bars[0].Height != 0 {
 		t.Errorf("heights %v and %v, want 75 and 0", chart.Bars[29].Height, chart.Bars[0].Height)
+	}
+	if chart.Deleted != 100 || chart.Bars[29].Deleted != 25 {
+		t.Errorf("deleted: %d in all, today %v%%, want 100 and 25%%", chart.Deleted, chart.Bars[29].Deleted)
 	}
 	if !chart.Bars[29].Tick {
 		t.Error("today carries no label")
@@ -48,7 +51,7 @@ func TestNiceCeilingAndCompactNumber(t *testing.T) {
 			t.Errorf("niceCeiling(%d) = %d, want %d", in, got, want)
 		}
 	}
-	for in, want := range map[int64]string{0: "0", 999: "999", 1000: "1K", 1500: "1.5K", 40000: "40K", 100000: "100K", 2000000: "2M"} {
+	for in, want := range map[int64]string{0: "0", 999: "999", 1000: "1K", 1500: "1.5K", 999999: "999.9K", 40000: "40K", 100000: "100K", 2000000: "2M"} {
 		if got := compactNumber(in); got != want {
 			t.Errorf("compactNumber(%d) = %q, want %q", in, got, want)
 		}

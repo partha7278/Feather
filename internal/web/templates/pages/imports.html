@@ -35,7 +35,7 @@
             {{if eq .SourceKind "upload"}}<span class="badge muted">Upload</span>{{end}}
             {{if and .DryRun (ne (print .Status) "dry_run")}}<span class="badge muted">Dry run</span>{{end}}
             {{if eq .Mode "replace"}}<span class="badge warn">Replace</span>{{end}}
-            {{if .Error}}<div class="row-error" title="{{.Error}}">{{truncate 400 .Error}}</div>{{end}}
+            {{if .Error}}<div class="row-error{{if eq (statusTone .Status) "warn"}} warn{{end}}" title="{{.Error}}">{{truncate 400 .Error}}</div>{{end}}
           </td>
           <td data-label="Status"><span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span></td>
           <td data-label="Target">{{.Target}}<div class="dim small">on {{.TargetAlias}} · by {{.Actor}}</div></td>

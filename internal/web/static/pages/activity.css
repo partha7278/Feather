@@ -18,7 +18,8 @@
    location below in faint mono, broken anywhere so a long key fills its lines
    instead of breaking at every hyphen. */
 .copy { align-items: flex-start; }
-.copy > .status { min-width: 84px; font-size: 12px; line-height: 18px; }
+.copy > .status { min-width: 84px; padding: 0 0 0 20px; background: none; font-size: 12px; line-height: 18px; }
+.copy > .status::before { left: 0; }
 .copy-alias { font-weight: 500; color: var(--text); }
 .copy .where {
   margin-top: 2px;
@@ -109,7 +110,7 @@
    below it. */
 .backups-table td.actions:has(> .row-menu[open]) { z-index: 31; }
 /* Ticking archives, and the bar that imports the ticked ones. */
-.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; border-top: 1px solid var(--border-soft); }
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px var(--card-pad); border-top: 1px solid var(--border-soft); }
 .bulk-bar .btn { margin-left: auto; }
 .bulk-all { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; }
 .file-pick { display: flex; align-items: flex-start; gap: 10px; margin: 0; font: inherit; color: inherit; cursor: pointer; }

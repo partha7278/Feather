@@ -83,15 +83,16 @@
         </span>
       </form>
       <div class="account">
+        <span class="account-mark" aria-hidden="true">{{slice .User.Email 0 1}}</span>
         <div class="account-who">
           <span class="account-email" title="{{.User.Email}}">{{.User.Email}}</span>
           <span class="account-role">Administrator</span>
         </div>
-        <form method="post" action="/logout">
-          <input type="hidden" name="csrf" value="{{.CSRF}}">
-          <button class="btn small ghost icon-only" type="submit" title="Sign out" aria-label="Sign out">{{template "icon-logout"}}</button>
-        </form>
       </div>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button class="sign-out" type="submit">{{template "icon-logout"}} Sign out</button>
+      </form>
     </div>
     </div>
   </nav>

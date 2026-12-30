@@ -48,7 +48,7 @@
           <td class="first">
             <a href="/runs/{{.RunID}}" aria-label="{{.ConfigName}}, run started {{datetime .StartedAt}}">{{.ConfigName}}</a>
             {{if and .DryRun (ne (print .Status) "dry_run")}}<span class="badge muted">Dry run</span>{{end}}
-            {{if .Error}}<div class="row-error" title="{{.Error}}">{{truncate 400 .Error}}</div>{{end}}
+            {{if .Error}}<div class="row-error{{if eq (statusTone .Status) "warn"}} warn{{end}}" title="{{.Error}}">{{truncate 400 .Error}}</div>{{end}}
           </td>
           <td data-label="Status">{{if eq (print .Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>{{end}}{{if not .FinishedAt}}{{with phaseLabel .Phase}}<div class="small dim run-phase">{{.}}</div>{{end}}{{end}}</td>
           <td class="small dim nowrap run-trigger" data-label="Trigger">{{if eq (print .Trigger) "cron"}}Scheduled{{else if eq (print .Trigger) "ui"}}Control panel{{else if eq (print .Trigger) "manual"}}Command line{{else}}{{.Trigger}}{{end}}</td>

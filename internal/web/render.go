@@ -227,6 +227,7 @@ func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request) {
 var templateFuncs = template.FuncMap{
 	"bytes":       config.HumanBytes,
 	"number":      humanNumber,
+	"compact":     compactNumber,
 	"datetime":    formatDateTime,
 	"datetimeAt":  formatDateTimeAt,
 	"date":        formatDate,

@@ -42,7 +42,23 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	activity, err := s.app.Store.DailyActivity(r.Context(), time.Now(), activityDays)
+	now := time.Now()
+	activity, err := s.app.Store.DailyActivity(r.Context(), now, activityDays)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	history, err := s.app.Store.ConfigActivity(r.Context(), now, activityDays)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	latest, err := s.app.Store.LatestArchiveRuns(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	health, err := s.app.Store.ConfigHealthAll(r.Context())
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -56,16 +72,6 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The dashboard leads with the two things an operator most needs to know:
-	// what is due next, and which configs are allowed to delete data.
-	nextRuns := s.app.Scheduler.NextRuns()
-	var deleting []string
-	for _, job := range jobs {
-		if job.Config.Retention.DeleteAfterArchive && job.Config.IsEnabled() {
-			deleting = append(deleting, job.Config.Name)
-		}
-	}
-
 	s.render(w, r, "dashboard", pageData{
 		Title: "Overview",
 		Nav:   "dashboard",
@@ -73,11 +79,8 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			"Totals":   totals,
 			"Recent":   recent,
 			"Activity": newActivityChart(activity),
-			"Usage":    usage,
-			"Jobs":     jobs,
-			"NextRuns": nextRuns,
-			"Deleting": deleting,
-			"Running":  running,
+			"Storage":  newStorageChart(usage),
+			"Board":    newStatusBoard(jobs, latest, health, history, running, s.app.Scheduler.NextRuns()),
 			"NeedsSetupSteps": map[string]bool{
 				// Either engine will do: the step is "have something to
 				// archive from".
@@ -127,7 +130,7 @@ func (s *Server) handleBackups(w http.ResponseWriter, r *http.Request) {
 
 	pages := int((total + perPage - 1) / perPage)
 	s.render(w, r, "backups", pageData{
-		Title: "Backups",
+		Title: "Archives",
 		Nav:   "backups",
 		Data: map[string]any{
 			"Artifacts":  artifacts,

@@ -67,10 +67,18 @@ func (s *Store) UpdateRunProgress(ctx context.Context, run *Run) error {
 	return err
 }
 
-// UpdateRunPhase records which stage a run has moved into.
+// UpdateRunPhase records which stage a run has moved into, along with its
+// counters. They go in one write so the page never shows a new stage beside
+// numbers left over from the previous one.
 func (s *Store) UpdateRunPhase(ctx context.Context, run *Run, phase RunPhase) error {
 	run.Phase = phase
-	_, err := s.db.ExecContext(ctx, `UPDATE feather_runs SET phase = ? WHERE id = ?`, string(phase), run.ID.String())
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE feather_runs SET
+			phase = ?, docs_matched = ?, docs_scanned = ?, docs_archived = ?, docs_deleted = ?,
+			bytes_raw = ?, bytes_compressed = ?, batch_count = ?
+		WHERE id = ?`,
+		string(phase), run.DocsMatched, run.DocsScanned, run.DocsArchived, run.DocsDeleted,
+		run.BytesRaw, run.BytesCompressed, run.BatchCount, run.ID.String())
 	return err
 }
 
@@ -258,12 +266,18 @@ func scanRunSummary(rows interface{ Scan(...any) error }) (RunSummary, error) {
 // LatestRuns returns the most recent run per config, for `feather list` and the
 // config listing in the UI.
 func (s *Store) LatestRuns(ctx context.Context) (map[string]RunSummary, error) {
+	return s.latestRuns(ctx, "")
+}
+
+// latestRuns takes a further condition on feather_runs r2, which must be
+// constant SQL.
+func (s *Store) latestRuns(ctx context.Context, condition string) (map[string]RunSummary, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT `+runColumns+`
 		FROM feather_runs
 		WHERE id IN (
 			SELECT id FROM feather_runs r2
-			WHERE r2.config_name = feather_runs.config_name
+			WHERE r2.config_name = feather_runs.config_name `+condition+`
 			ORDER BY started_at DESC LIMIT 1
 		)`)
 	if err != nil {
