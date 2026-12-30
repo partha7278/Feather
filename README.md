@@ -1,6 +1,7 @@
 # Feather
 
 [![ci](https://github.com/partha7278/feather/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/partha7278/feather/actions/workflows/ci.yml)
+[![coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fpartha7278%2Ffeather%2Fbadges%2Fcoverage.json)](https://github.com/partha7278/feather/actions/workflows/ci.yml?query=branch%3Amain)
 [![Go Report Card](https://goreportcard.com/badge/github.com/partha7278/feather)](https://goreportcard.com/report/github.com/partha7278/feather)
 [![License](https://img.shields.io/github/license/partha7278/feather)](LICENSE)
 

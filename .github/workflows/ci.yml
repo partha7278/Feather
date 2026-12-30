@@ -51,6 +51,9 @@ jobs:
   test:
     name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # macOS is informational: a failure there is reported, but does not fail the
+    # workflow or block the docker job. Linux is what ships, so it still gates.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -70,7 +73,42 @@ jobs:
 
       - name: coverage summary
         if: matrix.os == 'ubuntu-latest'
-        run: go tool cover -func=coverage.out | tail -1
+        run: |
+          pct=$(go tool cover -func=coverage.out | awk '/^total:/ { sub("%", "", $NF); print $NF }')
+          echo "Total coverage: ${pct}%" | tee -a "$GITHUB_STEP_SUMMARY"
+          color=$(awk -v p="$pct" 'BEGIN { print (p >= 80) ? "brightgreen" : (p >= 60) ? "yellow" : (p >= 40) ? "orange" : "red" }')
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$pct" "$color" > coverage.json
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: coverage-badge
+          path: coverage.json
+
+  # Publishes the coverage number the README badge reads, as a single-commit
+  # "badges" branch. Its own job so that only it holds a write token.
+  coverage-badge:
+    name: publish coverage badge
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-badge
+
+      - name: push to the badges branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q -b badges
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coverage.json
+          git commit -q -m "coverage for $GITHUB_SHA"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
 
   # The end-to-end suite: archive to real object storage, verify, delete, and
   # restore. This is the job that proves the durability guarantee, so it gates
