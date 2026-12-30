@@ -105,6 +105,13 @@
 /* On a phone the actions cells are layered; an open menu goes over the rows
    below it. */
 .backups-table td.actions:has(> .row-menu[open]) { z-index: 31; }
+/* Ticking archives, and the bar that imports the ticked ones. */
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; border-top: 1px solid var(--border-soft); }
+.bulk-bar .btn { margin-left: auto; }
+.bulk-all { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; }
+.file-pick { display: flex; align-items: flex-start; gap: 10px; margin: 0; font: inherit; color: inherit; cursor: pointer; }
+.file-pick input { flex: none; margin-top: 3px; }
+.file-pick .file-name { min-width: 0; }
 .file-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-top: 2px; }
 .file-meta details.copies-details { margin-top: 0; }
 .file-meta details.copies-details > summary { color: var(--brand); }

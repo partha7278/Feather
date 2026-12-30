@@ -5,6 +5,7 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -79,6 +80,52 @@ func TestImportAddsWhatIsMissingAndReplaceOverwrites(t *testing.T) {
 	for id, original := range originals {
 		if !bytes.Equal(restored[id], original) {
 			t.Errorf("document %s is not the archived version after a replace", id)
+		}
+	}
+}
+
+// Archives of two collections, selected together, land in another database under
+// their own names, each with its own documents and nothing of the other's.
+func TestASelectionKeepsCollectionNamesInAnotherDatabase(t *testing.T) {
+	env := newEnv(t)
+	other := env.mongo.Database(testDatabase + "_copy")
+	t.Cleanup(func() { _ = other.Drop(context.Background()) })
+
+	var ids []string
+	want := map[string]int{}
+	for i, documents := range []int{100, 40} {
+		env.collection = fmt.Sprintf("selection_%d_%d", i, time.Now().UnixNano())
+		name := env.collection
+		t.Cleanup(func() { _ = env.mongo.Database(testDatabase).Collection(name).Drop(context.Background()) })
+		env.seed(t, documents)
+		want[name] = documents
+		outcome, err := env.app.Runner.Run(t.Context(), env.config(t, fmt.Sprintf("selection-%d", i), false), store.TriggerManual)
+		if err != nil {
+			t.Fatalf("run failed: %v", err)
+		}
+		archives, err := env.app.Store.ArtifactsForRun(t.Context(), outcome.RunID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range archives {
+			ids = append(ids, item.ID.String())
+		}
+	}
+
+	imp := runImport(t, env.app, app.ImportRequest{
+		Actor: "e2e", SourceKind: store.ImportSourceSelection, SourceRef: store.JoinSelection(ids),
+		TargetAlias: "rig", TargetDatabase: testDatabase + "_copy", Mode: store.ImportModeInsert,
+	})
+	if imp.Status != store.ImportSuccess || imp.DocsInserted != 140 {
+		t.Fatalf("selection import: %s, inserted %d: %s", imp.Status, imp.DocsInserted, imp.Error)
+	}
+	for name, documents := range want {
+		got, err := other.Collection(name).CountDocuments(t.Context(), bson.D{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != int64(documents) {
+			t.Errorf("%s holds %d documents, want %d", name, got, documents)
 		}
 	}
 }

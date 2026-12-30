@@ -337,6 +337,8 @@ type ArtifactQuery struct {
 	ConfigName string
 	RunID      string
 	ArtifactID string
+	// ArtifactIDs matches any of several archives. Empty means no restriction.
+	ArtifactIDs []uuid.UUID
 	// Ascending lists oldest first, which is the order a restore replays them
 	// in. The UI wants newest first, so that stays the default.
 	Ascending   bool
@@ -369,6 +371,12 @@ func (s *Store) Artifacts(ctx context.Context, q ArtifactQuery) ([]ArtifactWithC
 	if q.ArtifactID != "" {
 		where = append(where, "id = ?")
 		args = append(args, q.ArtifactID)
+	}
+	if len(q.ArtifactIDs) > 0 {
+		where = append(where, "id IN (?"+strings.Repeat(",?", len(q.ArtifactIDs)-1)+")")
+		for _, id := range q.ArtifactIDs {
+			args = append(args, id.String())
+		}
 	}
 	if q.DeletedOnly {
 		where = append(where, "deleted_from_source = 1")
@@ -596,6 +604,23 @@ func (s *Store) ArtifactByID(ctx context.Context, id uuid.UUID) (ArtifactWithCop
 func (s *Store) ArtifactsForRun(ctx context.Context, runID uuid.UUID) ([]ArtifactWithCopies, error) {
 	found, _, err := s.Artifacts(ctx, ArtifactQuery{RunID: runID.String(), Limit: allArtifacts, Ascending: true})
 	return found, err
+}
+
+// ArtifactsByIDs fetches a selection of archives, oldest first. It is all or
+// nothing: ErrNotFound if any of them is gone, so that a selection is never
+// quietly acted on in part.
+func (s *Store) ArtifactsByIDs(ctx context.Context, ids []uuid.UUID) ([]ArtifactWithCopies, error) {
+	if len(ids) == 0 {
+		return nil, ErrNotFound
+	}
+	found, _, err := s.Artifacts(ctx, ArtifactQuery{ArtifactIDs: ids, Limit: len(ids), Ascending: true})
+	if err != nil {
+		return nil, err
+	}
+	if len(found) != len(ids) {
+		return nil, ErrNotFound
+	}
+	return found, nil
 }
 
 // ArtifactsForConfig lists every archive one config has ever written.

@@ -115,19 +115,29 @@ func (s *Server) handleBackups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Imports write into MongoDB from a stored copy, so only those rows get a
+	// tick box, and a page with none gets no import bar.
+	importable := 0
+	for _, item := range artifacts {
+		if len(item.Copies) > 0 && !item.IsPostgres() {
+			importable++
+		}
+	}
+
 	pages := int((total + perPage - 1) / perPage)
 	s.render(w, r, "backups", pageData{
 		Title: "Backups",
 		Nav:   "backups",
 		Data: map[string]any{
-			"Artifacts": artifacts,
-			"Total":     total,
-			"Page":      page,
-			"Pages":     pages,
-			"HasPrev":   page > 1,
-			"HasNext":   page < pages,
-			"Filter":    filter,
-			"Jobs":      jobs,
+			"Artifacts":  artifacts,
+			"Importable": importable,
+			"Total":      total,
+			"Page":       page,
+			"Pages":      pages,
+			"HasPrev":    page > 1,
+			"HasNext":    page < pages,
+			"Filter":     filter,
+			"Jobs":       jobs,
 		},
 	})
 }

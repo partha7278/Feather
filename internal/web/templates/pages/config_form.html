@@ -132,6 +132,12 @@
             Operators like <code>$lt</code>, <code>$in</code>, <code>$and</code>, <code>$oid</code> and <code>$date</code> all work.
             Time tokens: <code>{{"{{now}}"}}</code>, <code>{{"{{now-90d}}"}}</code>, <code>{{"{{now-6h}}"}}</code>.
           </p>
+          <p class="hint">
+            Calendar tokens: <code>{{"{{nowMonth-1}}"}}-01</code> is the 1st of last month, <code>{{"{{nowMonth}}"}}-31</code> the last day of this month
+            (a day the month does not have becomes its last day), and <code>{{"{{nowMonth-1d}}"}}</code> yesterday's date.
+            The month follows the schedule's timezone; each date means 00:00 UTC, so for a whole month use
+            <code>&lt;</code> or <code>$lt</code> with <code>{{"{{nowMonth+1}}"}}-01</code>.
+          </p>
           <p class="hint" data-engine-only="postgres" {{if not $pg}}hidden{{end}}>
             Any condition PostgreSQL accepts, subqueries included: <code>created_at &lt; {{"{{now-90d}}"}} AND status IN ('closed', 'void')</code>.
             A bare token becomes <code>TIMESTAMPTZ '…'</code>; inside quotes it becomes the timestamp text.

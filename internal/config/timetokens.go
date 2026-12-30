@@ -22,6 +22,9 @@ const tokenTimeLayout = "2006-01-02T15:04:05.000Z"
 // ResolveTimeTokens rewrites relative-time tokens in a filter into concrete
 // RFC3339 timestamps, evaluated against now. This is what lets a filter mean
 // "older than 90 days" on every run rather than freezing a date into the file.
+//
+// {{nowMonth}} tokens take the month from now's location, so callers pass now
+// in the job's timezone; see Schedule.LocalTime.
 func ResolveTimeTokens(raw json.RawMessage, now time.Time) (json.RawMessage, error) {
 	if len(raw) == 0 {
 		return json.RawMessage(`{}`), nil
@@ -37,17 +40,26 @@ func ResolveTimeTokens(raw json.RawMessage, now time.Time) (json.RawMessage, err
 		return []byte(instant.Format(tokenTimeLayout))
 	})
 
+	resolved = monthTokenRe.ReplaceAllFunc(resolved, func(match []byte) []byte {
+		date, _, err := resolveMonthToken(string(match), now)
+		if err != nil {
+			badToken = err
+			return match
+		}
+		return []byte(date)
+	})
+
 	if badToken != nil {
 		return nil, badToken
 	}
 	if leftover := leftoverRe.Find(resolved); leftover != nil {
-		return nil, fmt.Errorf("unrecognised template token %q (supported: {{now}}, {{now-90d}}, {{now+12h}})", leftover)
+		return nil, fmt.Errorf("unrecognised template token %q (%s)", leftover, supportedTokens)
 	}
 	if !json.Valid(resolved) {
 		return nil, fmt.Errorf("filter is no longer valid JSON after token substitution")
 	}
 
-	return resolved, nil
+	return expandPlainDates(resolved)
 }
 
 // KeyTemplateToken is one substitution an operator may use in a file name

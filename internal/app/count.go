@@ -18,6 +18,7 @@ import (
 // It is the same question for both engines, asked from the CLI and from the
 // control panel, so it is answered once, here.
 func (a *App) CountMatching(ctx context.Context, job *config.JobConfig, now time.Time) (int64, string, error) {
+	now = job.Schedule.LocalTime(now)
 	if job.Source.IsPostgres() {
 		condition, err := job.Source.SQLFilter()
 		if err != nil {

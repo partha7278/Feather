@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -41,9 +42,11 @@ type importFormState struct {
 	Copies      []importCopy
 	PreferAlias string
 
-	// Where the documents were archived from, for the summary.
+	// Where the documents were archived from, for the summary. A selection
+	// can have several of each.
 	ConfigName    string
 	Origin        string
+	Origins       []importOrigin
 	DocsExpected  int64
 	BytesExpected int64
 
@@ -54,8 +57,10 @@ type importFormState struct {
 
 	// LoopConfig names the enabled config that archives and deletes from the
 	// target, once the form has been checked. The form shows the tick box
-	// that acknowledges it only when it is set.
+	// that acknowledges it only when it is set. LoopTarget is the collection
+	// it deletes from.
 	LoopConfig  string
+	LoopTarget  string
 	Acknowledge bool
 }
 
@@ -65,7 +70,32 @@ type importCopy struct {
 	Readable bool
 }
 
+// importOrigin is one collection a selection's archives came from.
+type importOrigin struct {
+	Database   string
+	Collection string
+	Files      int
+	Docs       int64
+}
+
 func (f importFormState) Upload() bool { return f.SourceKind == store.ImportSourceUpload }
+
+// Selection reports whether this imports several archives ticked in the
+// catalogue, which may keep their own collection names.
+func (f importFormState) Selection() bool { return f.SourceKind == store.ImportSourceSelection }
+
+// Target is where the documents go, for display.
+func (f importFormState) Target() string {
+	return store.ImportTargetName(f.TargetDatabase, f.TargetCollection)
+}
+
+// targetCollections lists every collection the import writes to.
+func (f importFormState) targetCollections() ([]string, error) {
+	if f.Selection() && f.TargetCollection == "" {
+		return app.OriginalCollections(f.Artifacts)
+	}
+	return []string{f.TargetCollection}, nil
+}
 
 func (s *Server) handleImportList(w http.ResponseWriter, r *http.Request) {
 	imports, err := s.app.Store.Imports(r.Context(), 100)
@@ -101,14 +131,26 @@ func (s *Server) handleImportList(w http.ResponseWriter, r *http.Request) {
 // database the archive came from, but a new collection named for today, and a
 // mode that never overwrites. Restoring over the original collection is
 // possible, and is a decision the operator has to type.
+//
+// Several archives, ticked in the catalogue, go to another database under their
+// own collection names. The database is left empty for the operator to type:
+// filling in the original one would aim the import at the live collections.
 func (s *Server) handleImportForm(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	state := importFormState{SourceKind: store.ImportSourceUpload, Mode: store.ImportModeInsert}
 	switch {
+	case len(query["archive"]) > 1:
+		state.SourceKind, state.SourceRef = store.ImportSourceSelection, store.JoinSelection(query["archive"])
 	case query.Get("archive") != "":
 		state.SourceKind, state.SourceRef = store.ImportSourceArchive, query.Get("archive")
 	case query.Get("run") != "":
 		state.SourceKind, state.SourceRef = store.ImportSourceRun, query.Get("run")
+	case query.Has("selection"):
+		// The catalogue's import button with nothing ticked. The upload form
+		// is not what was asked for.
+		s.setFlash(w, "error", "Tick the archives to import first.")
+		http.Redirect(w, r, "/backups", http.StatusSeeOther)
+		return
 	}
 
 	if !state.Upload() {
@@ -117,10 +159,17 @@ func (s *Server) handleImportForm(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		first := state.Artifacts[0]
-		state.TargetDatabase = first.Database
-		state.TargetCollection = first.Collection + "_restored_" + time.Now().Format("20060102")
+		if !state.Selection() {
+			state.TargetDatabase = first.Database
+			state.TargetCollection = first.Collection + "_restored_" + time.Now().Format("20060102")
+		}
 		// The account the config reads through is the cluster these
-		// documents came from. If the config is gone, nothing is guessed.
+		// documents came from. If the config is gone, or a selection spans
+		// several, nothing is guessed.
+		if state.ConfigName != first.ConfigName {
+			s.renderImportForm(w, r, state, nil)
+			return
+		}
 		if record, err := s.app.Store.JobByName(r.Context(), first.ConfigName); err == nil {
 			state.TargetAlias = record.Config.Source.MongoSource
 		}
@@ -132,6 +181,19 @@ func (s *Server) handleImportForm(w http.ResponseWriter, r *http.Request) {
 // loadImportSource fills in the catalogue half of the form: which archives,
 // how many documents, and which destinations hold a copy.
 func (s *Server) loadImportSource(ctx context.Context, state *importFormState) error {
+	if state.Selection() {
+		ids, err := store.ParseSelection(state.SourceRef)
+		if err != nil {
+			return store.ErrNotFound
+		}
+		if state.Artifacts, err = s.app.Store.ArtifactsByIDs(ctx, ids); err != nil {
+			return err
+		}
+		state.SourceLabel = app.SelectionLabel(state.Artifacts)
+		s.summariseImportSource(state)
+		return nil
+	}
+
 	id, err := uuid.Parse(state.SourceRef)
 	if err != nil {
 		return store.ErrNotFound
@@ -155,13 +217,31 @@ func (s *Server) loadImportSource(ctx context.Context, state *importFormState) e
 		state.SourceLabel = fmt.Sprintf("%d archive(s) from one run", len(found))
 	}
 
-	first := state.Artifacts[0]
-	state.ConfigName = first.ConfigName
-	state.Origin = first.Database + "." + first.Collection
+	s.summariseImportSource(state)
+	return nil
+}
+
+// summariseImportSource totals the archives already loaded into the form, and
+// works out which destinations they can be read from.
+func (s *Server) summariseImportSource(state *importFormState) {
 	state.DocsExpected, state.BytesExpected = 0, 0
 
+	var configs, origins []string
 	seen := map[string]bool{}
 	for _, item := range state.Artifacts {
+		if !slices.Contains(configs, item.ConfigName) {
+			configs = append(configs, item.ConfigName)
+		}
+		origin := item.Database + "." + item.Collection
+		at := slices.Index(origins, origin)
+		if at < 0 {
+			at = len(origins)
+			origins = append(origins, origin)
+			state.Origins = append(state.Origins, importOrigin{Database: item.Database, Collection: item.Collection})
+		}
+		state.Origins[at].Files++
+		state.Origins[at].Docs += item.DocCount
+
 		state.DocsExpected += item.DocCount
 		state.BytesExpected += item.BytesCompressed
 		for _, copy := range item.Copies {
@@ -173,6 +253,8 @@ func (s *Server) loadImportSource(ctx context.Context, state *importFormState) e
 			state.Copies = append(state.Copies, importCopy{Alias: copy.Alias, Readable: err == nil})
 		}
 	}
+	state.ConfigName = strings.Join(configs, ", ")
+	state.Origin = strings.Join(origins, ", ")
 	sort.SliceStable(state.Copies, func(i, j int) bool {
 		return state.Copies[i].Readable && !state.Copies[j].Readable
 	})
@@ -184,7 +266,6 @@ func (s *Server) loadImportSource(ctx context.Context, state *importFormState) e
 			}
 		}
 	}
-	return nil
 }
 
 func (s *Server) renderImportForm(w http.ResponseWriter, r *http.Request, state importFormState, problem *flash) {
@@ -235,7 +316,9 @@ func (s *Server) handleImportStart(w http.ResponseWriter, r *http.Request) {
 		SourceRef:   f.String("sourceRef"),
 		PreferAlias: f.String("preferAlias"),
 	}
-	if state.SourceKind != store.ImportSourceArchive && state.SourceKind != store.ImportSourceRun {
+	switch state.SourceKind {
+	case store.ImportSourceArchive, store.ImportSourceRun, store.ImportSourceSelection:
+	default:
 		http.Error(w, "Unknown import source.", http.StatusBadRequest)
 		return
 	}
@@ -337,7 +420,22 @@ func (s *Server) startImport(w http.ResponseWriter, r *http.Request, f *form, st
 // for a real replace, the password. It renders the form back and reports false
 // when anything is wrong, so nothing has been recorded or written yet.
 func (s *Server) checkImportForm(w http.ResponseWriter, r *http.Request, f *form, state *importFormState) bool {
-	if problems := validateImportTarget(state.TargetAlias, state.TargetDatabase, state.TargetCollection); len(problems) > 0 {
+	collections, err := state.targetCollections()
+	if err != nil {
+		s.renderImportForm(w, r, *state, &flash{Kind: "error", Message: "Nothing was imported: " + err.Error() + "."})
+		return false
+	}
+	var problems []string
+	for _, collection := range collections {
+		// The account and database are the same for every collection, so
+		// their problems are only worth saying once.
+		for _, problem := range validateImportTarget(state.TargetAlias, state.TargetDatabase, collection) {
+			if !slices.Contains(problems, problem) {
+				problems = append(problems, problem)
+			}
+		}
+	}
+	if len(problems) > 0 {
 		s.renderImportForm(w, r, *state, &flash{Kind: "error", Message: strings.Join(problems, " ")})
 		return false
 	}
@@ -361,7 +459,7 @@ func (s *Server) checkImportForm(w http.ResponseWriter, r *http.Request, f *form
 		_, user, _ := sessionFrom(r)
 		if err := s.app.Store.CheckPassword(r.Context(), user.ID, f.Raw("password")); err != nil {
 			s.log.Warn("replace import refused: wrong password", "email", user.Email, "ip", s.clientIP(r),
-				"target", state.TargetDatabase+"."+state.TargetCollection)
+				"target", state.Target())
 			s.renderImportForm(w, r, *state, &flash{Kind: "error", Message: "Password incorrect, nothing was imported."})
 			return false
 		}
@@ -374,20 +472,40 @@ func (s *Server) checkImportForm(w http.ResponseWriter, r *http.Request, f *form
 // back into the place they were deleted from, and unless the filter has moved
 // on they will be archived and deleted again on the next run.
 func (s *Server) checkRetentionLoop(w http.ResponseWriter, r *http.Request, state *importFormState) bool {
-	loop, err := s.retentionLoop(r.Context(), state.TargetAlias, state.TargetDatabase, state.TargetCollection)
-	if err != nil {
+	if err := s.findRetentionLoop(r.Context(), state); err != nil {
 		s.serverError(w, r, err)
 		return false
 	}
-	state.LoopConfig = loop
-	if loop == "" || state.Acknowledge {
+	if state.LoopConfig == "" || state.Acknowledge {
 		return true
 	}
 	s.renderImportForm(w, r, *state, &flash{Kind: "error", Message: fmt.Sprintf(
-		"The config %q archives and then deletes documents from %s.%s. Imported documents that still match its filter "+
+		"The config %q archives and then deletes documents from %s. Imported documents that still match its filter "+
 			"will be deleted again on its next run. Tick the box to confirm this is what you want.",
-		loop, state.TargetDatabase, state.TargetCollection)})
+		state.LoopConfig, state.LoopTarget)})
 	return false
+}
+
+// findRetentionLoop fills in LoopConfig and LoopTarget, naming every collection
+// the import writes to that an enabled config deletes from.
+func (s *Server) findRetentionLoop(ctx context.Context, state *importFormState) error {
+	collections, err := state.targetCollections()
+	if err != nil {
+		return err
+	}
+	var configs, targets []string
+	for _, collection := range collections {
+		name, err := s.retentionLoop(ctx, state.TargetAlias, state.TargetDatabase, collection)
+		if err != nil {
+			return err
+		}
+		if name != "" {
+			configs = append(configs, name)
+			targets = append(targets, state.TargetDatabase+"."+collection)
+		}
+	}
+	state.LoopConfig, state.LoopTarget = strings.Join(configs, ", "), strings.Join(targets, ", ")
+	return nil
 }
 
 // retentionLoop names the enabled, deleting config that reads from a target,
@@ -451,7 +569,7 @@ func (s *Server) launchImport(w http.ResponseWriter, r *http.Request, state impo
 	if dryRun {
 		s.setFlash(w, "ok", "Dry run started. Nothing will be written to MongoDB.")
 	} else {
-		s.setFlash(w, "ok", "Import started into %s.%s on %s.", req.TargetDatabase, req.TargetCollection, req.TargetAlias)
+		s.setFlash(w, "ok", "Import started into %s on %s.", state.Target(), req.TargetAlias)
 	}
 	http.Redirect(w, r, "/imports/"+id.String(), http.StatusSeeOther)
 }
@@ -462,8 +580,7 @@ func importAuditDetail(state importFormState, req app.ImportRequest) string {
 	if req.SourceKind == store.ImportSourceUpload {
 		source = "uploaded file " + req.UploadName
 	}
-	detail := fmt.Sprintf("%s into %s.%s on %s, mode %s", source,
-		req.TargetDatabase, req.TargetCollection, req.TargetAlias, req.Mode)
+	detail := fmt.Sprintf("%s into %s on %s, mode %s", source, state.Target(), req.TargetAlias, req.Mode)
 	if req.DryRun {
 		detail += ", dry run"
 	}
@@ -494,9 +611,22 @@ func (s *Server) handleImportDetail(w http.ResponseWriter, r *http.Request) {
 	// everything cleanly. It carries the retention-loop tick when the target
 	// needs one, so the warning is not skipped by going this way round.
 	canRerun := imp.DryRun && imp.Status == store.ImportDryRun && imp.SourceKind != store.ImportSourceUpload
-	loop := ""
+	state := importFormState{
+		SourceKind: imp.SourceKind, SourceRef: imp.SourceRef, PreferAlias: imp.PreferAlias,
+		TargetAlias: imp.TargetAlias, TargetDatabase: imp.TargetDatabase, TargetCollection: imp.TargetCollection,
+	}
+	if state.Selection() {
+		// Which archives were ticked is not in the label, so the page lists
+		// them. If one has left the catalogue there is nothing to run again.
+		err := s.loadImportSource(r.Context(), &state)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			s.serverError(w, r, err)
+			return
+		}
+		canRerun = canRerun && err == nil
+	}
 	if canRerun {
-		if loop, err = s.retentionLoop(r.Context(), imp.TargetAlias, imp.TargetDatabase, imp.TargetCollection); err != nil {
+		if err := s.findRetentionLoop(r.Context(), &state); err != nil {
 			s.serverError(w, r, err)
 			return
 		}
@@ -509,7 +639,9 @@ func (s *Server) handleImportDetail(w http.ResponseWriter, r *http.Request) {
 		Data: map[string]any{
 			"Import":     imp,
 			"CanRerun":   canRerun,
-			"LoopConfig": loop,
+			"LoopConfig": state.LoopConfig,
+			"LoopTarget": state.LoopTarget,
+			"Selected":   state.Artifacts,
 		},
 	})
 }
@@ -552,15 +684,13 @@ func (s *Server) handleImportRerun(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The same checks as the form, answered on the dry run's own page.
-	loop, err := s.retentionLoop(r.Context(), state.TargetAlias, state.TargetDatabase, state.TargetCollection)
-	if err != nil {
+	if err := s.findRetentionLoop(r.Context(), &state); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	state.LoopConfig = loop
-	if loop != "" && !state.Acknowledge {
-		s.setFlash(w, "error", "The config %q deletes from %s.%s. Tick the box to confirm the import anyway.",
-			loop, state.TargetDatabase, state.TargetCollection)
+	if state.LoopConfig != "" && !state.Acknowledge {
+		s.setFlash(w, "error", "The config %q deletes from %s. Tick the box to confirm the import anyway.",
+			state.LoopConfig, state.LoopTarget)
 		http.Redirect(w, r, back, http.StatusSeeOther)
 		return
 	}

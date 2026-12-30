@@ -778,6 +778,7 @@ type query struct {
 // It runs before the run row is opened, so a filter that cannot be understood
 // fails without leaving a run behind.
 func resolveQuery(job *config.JobConfig, now time.Time) (*query, error) {
+	now = job.Schedule.LocalTime(now)
 	if job.Source.IsPostgres() {
 		condition, err := job.Source.SQLFilter()
 		if err != nil {

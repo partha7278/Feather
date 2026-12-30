@@ -39,6 +39,14 @@
   </form>
 
   {{if .Data.Artifacts}}
+  {{if .Data.Importable}}
+  <form method="get" action="/imports/new" id="bulk-import" class="bulk-bar" data-bulk>
+    <input type="hidden" name="selection" value="1">
+    <label class="bulk-all" data-bulk-all-label hidden><input type="checkbox" autocomplete="off" data-bulk-all> Select all on this page</label>
+    <span class="dim small" data-bulk-count aria-live="polite">Tick MongoDB archives to import them into another database.</span>
+    <button class="btn small" type="submit" data-bulk-submit>{{template "icon-upload"}} Import selected</button>
+  </form>
+  {{end}}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Archive files">
     <table class="align-top backups-table stack">
       <thead>
@@ -51,7 +59,11 @@
       {{range .Data.Artifacts}}
         <tr>
           <td class="wide first">
+            {{if and .Copies (not .IsPostgres)}}
+            <label class="file-pick"><input type="checkbox" name="archive" value="{{.ID}}" form="bulk-import" autocomplete="off" aria-label="Select {{.FileName}} for import" data-bulk-item><span class="file-name">{{.FileName}}</span></label>
+            {{else}}
             <span class="file-name">{{.FileName}}</span>
+            {{end}}
             <div class="file-meta">
               <span class="dim small">{{.Codec}} · batch {{.BatchSeq}}</span>
               <details class="copies-details">

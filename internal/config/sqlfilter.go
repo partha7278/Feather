@@ -86,7 +86,7 @@ func rewriteSQL(filter string, handle sqlTokenHandler) (string, error) {
 			if close < 0 {
 				return "", errors.New("the filter has an unterminated {{ token")
 			}
-			token := filter[i : i+close+2]
+			token := sqlToken(filter[i:], close+2)
 			replacement := token
 			if handle != nil {
 				var err error
@@ -95,7 +95,7 @@ func rewriteSQL(filter string, handle sqlTokenHandler) (string, error) {
 				}
 			}
 			out.WriteString(replacement)
-			i += close + 2
+			i += len(token)
 			continue
 
 		case c == ';':
@@ -146,12 +146,13 @@ func readQuoted(filter string, start int, quote byte, handle sqlTokenHandler) (i
 		}
 		if c == '{' && i+1 < len(filter) && filter[i+1] == '{' && handle != nil {
 			if close := strings.Index(filter[i:], "}}"); close >= 0 {
-				replacement, err := handle(filter[i:i+close+2], true)
+				token := sqlToken(filter[i:], close+2)
+				replacement, err := handle(token, true)
 				if err != nil {
 					return 0, "", err
 				}
 				body.WriteString(replacement)
-				i += close + 2
+				i += len(token)
 				continue
 			}
 		}
@@ -159,6 +160,15 @@ func readQuoted(filter string, start int, quote byte, handle sqlTokenHandler) (i
 		i++
 	}
 	return 0, "", errors.New("the filter has an unterminated string literal (')")
+}
+
+// sqlToken returns the token that text starts with, whose braces end at end. A
+// {{nowMonth}} token includes the day written after it.
+func sqlToken(text string, end int) string {
+	if loc := monthTokenRe.FindStringIndex(text); loc != nil && loc[0] == 0 {
+		return text[:loc[1]]
+	}
+	return text[:end]
 }
 
 // closingQuote returns the index just past the quote that closes the one at
@@ -188,9 +198,23 @@ func isIdentChar(c byte) bool {
 // so `created_at < {{now-90d}}` works without the operator having to know how
 // Postgres wants a timestamp spelled. A token already inside quotes,
 // `created_at < '{{now-90d}}'`, becomes just the timestamp text, so that form
-// works too.
+// works too. {{nowMonth-1}}-01 behaves the same way, as midnight UTC when bare
+// and as the date text when quoted.
 func ResolveSQLTimeTokens(filter string, now time.Time) (string, error) {
 	resolved, err := rewriteSQL(filter, func(token string, inString bool) (string, error) {
+		if monthTokenRe.MatchString(token) {
+			date, hasDay, err := resolveMonthToken(token, now)
+			if err != nil {
+				return "", err
+			}
+			if inString {
+				return date, nil
+			}
+			if !hasDay {
+				return "", fmt.Errorf("token %q needs a day after it, as in {{nowMonth}}-01", token)
+			}
+			return "TIMESTAMPTZ '" + date + "T00:00:00.000Z'", nil
+		}
 		instant, err := resolveToken(token, now)
 		if err != nil {
 			return "", err
@@ -211,7 +235,7 @@ func ResolveSQLTimeTokens(filter string, now time.Time) (string, error) {
 func resolveToken(token string, now time.Time) (time.Time, error) {
 	groups := tokenRe.FindStringSubmatch(token)
 	if groups == nil || groups[0] != token {
-		return time.Time{}, fmt.Errorf("unrecognised template token %q (supported: {{now}}, {{now-90d}}, {{now+12h}})", token)
+		return time.Time{}, fmt.Errorf("unrecognised template token %q (%s)", token, supportedTokens)
 	}
 	instant := now.UTC()
 	if groups[2] == "" {

@@ -342,6 +342,35 @@
     showProviderFields();
   }
 
+  // --- ticking archives to import --------------------------------------------
+  //
+  // Without this script the boxes still submit with the form; there is just no
+  // count and no "select all".
+
+  var bulk = document.querySelector("[data-bulk]");
+  if (bulk) {
+    var bulkItems = Array.prototype.slice.call(document.querySelectorAll("[data-bulk-item]"));
+    var bulkAll = bulk.querySelector("[data-bulk-all]");
+    var bulkCount = bulk.querySelector("[data-bulk-count]");
+    var bulkHint = bulkCount.textContent;
+    var applyBulk = function () {
+      var picked = bulkItems.filter(function (box) { return box.checked; }).length;
+      bulkAll.checked = picked === bulkItems.length;
+      bulkAll.indeterminate = picked > 0 && picked < bulkItems.length;
+      bulkCount.textContent = picked ? picked + " selected" : bulkHint;
+      bulk.querySelector("[data-bulk-submit]").disabled = picked === 0;
+    };
+    bulk.querySelector("[data-bulk-all-label]").hidden = false;
+    bulkAll.addEventListener("change", function () {
+      bulkItems.forEach(function (box) { box.checked = bulkAll.checked; });
+      applyBulk();
+    });
+    bulkItems.forEach(function (box) { box.addEventListener("change", applyBulk); });
+    // Going back to this page can bring the ticks back with it.
+    window.addEventListener("pageshow", applyBulk);
+    applyBulk();
+  }
+
   // --- import mode: the password is only for replacing -----------------------
   //
   // Without this script the password field is always shown, and the server

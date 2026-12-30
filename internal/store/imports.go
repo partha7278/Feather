@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -153,4 +154,33 @@ func (s *Store) ImportByID(ctx context.Context, id uuid.UUID) (Import, error) {
 		return Import{}, ErrNotFound
 	}
 	return imp, err
+}
+
+// maxSelection bounds how many archives one import may name. The catalogue
+// shows fifty to a page, so only a hand-written request comes near it.
+const maxSelection = 200
+
+// JoinSelection writes archive ids as the source ref of a selection import.
+func JoinSelection(ids []string) string { return strings.Join(ids, ",") }
+
+// ParseSelection reads a selection's source ref back into archive ids, without
+// duplicates: an archive named twice is still one archive.
+func ParseSelection(ref string) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	seen := map[uuid.UUID]bool{}
+	for _, part := range strings.Split(ref, ",") {
+		id, err := uuid.Parse(strings.TrimSpace(part))
+		if err != nil {
+			return nil, fmt.Errorf("%q is not an archive id", part)
+		}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	if len(ids) > maxSelection {
+		return nil, fmt.Errorf("%d archives selected; at most %d can be imported at once", len(ids), maxSelection)
+	}
+	return ids, nil
 }

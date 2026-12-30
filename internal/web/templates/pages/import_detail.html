@@ -22,6 +22,12 @@
     <div><dt>Target</dt><dd><span class="mono small">{{$imp.Target}}</span> on {{$imp.TargetAlias}}</dd></div>
     <div><dt>Import ID</dt><dd class="mono run-id">{{$imp.ID}}</dd></div>
   </dl>
+  {{if .Data.Selected}}
+  <details class="import-files">
+    <summary>Show the {{len .Data.Selected}} selected archives</summary>
+    <ul>{{range .Data.Selected}}<li><span class="mono small break">{{.FileName}}</span> <span class="dim small">{{.Database}}.{{.Collection}} → {{$imp.TargetDatabase}}.{{or $imp.TargetCollection .Collection}} · {{number .DocCount}} documents</span></li>{{end}}</ul>
+  </details>
+  {{end}}
 </div>
 
 {{if not $imp.FinishedAt}}
@@ -83,7 +89,7 @@
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     {{if .Data.LoopConfig}}
     <div class="notice danger">
-      <strong>The config {{.Data.LoopConfig}} deletes from this collection</strong>
+      <strong>The config {{.Data.LoopConfig}} deletes from {{.Data.LoopTarget}}</strong>
       Imported documents that still match its filter will be deleted again on its next run.
     </div>
     <div class="field inline">

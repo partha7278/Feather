@@ -44,12 +44,18 @@
       <p class="hint">To import an archive Feather wrote, start from its row in <a href="/backups">Backups</a> instead — nothing needs downloading, and its checksum is verified against the catalogue.</p>
     {{else}}
       <dl class="run-meta import-source">
-        <div><dt>{{if eq $f.SourceKind "run"}}Archives{{else}}Archive{{end}}</dt><dd class="break">{{$f.SourceLabel}}</dd></div>
+        <div><dt>{{if ne $f.SourceKind "archive"}}Archives{{else}}Archive{{end}}</dt><dd class="break">{{$f.SourceLabel}}</dd></div>
         <div><dt>Config</dt><dd>{{$f.ConfigName}}</dd></div>
         <div><dt>Archived from</dt><dd class="mono small">{{$f.Origin}}</dd></div>
         <div><dt>Documents</dt><dd class="tabular">{{number $f.DocsExpected}}</dd></div>
         <div><dt>Size</dt><dd class="tabular">{{bytes $f.BytesExpected}}</dd></div>
       </dl>
+      {{if $f.Selection}}
+      <details class="import-files">
+        <summary>Show the {{len $f.Artifacts}} selected archives</summary>
+        <ul>{{range $f.Artifacts}}<li><span class="mono small break">{{.FileName}}</span> <span class="dim small">{{.Database}}.{{.Collection}} · {{number .DocCount}} documents</span></li>{{end}}</ul>
+      </details>
+      {{end}}
       <div class="field">
         <label for="preferAlias">Read from</label>
         <select id="preferAlias" name="preferAlias" class="field-medium" aria-describedby="preferAlias-hint">
@@ -57,7 +63,7 @@
             <option value="{{.Alias}}" {{if eq .Alias $f.PreferAlias}}selected{{end}} {{if not .Readable}}disabled{{end}}>{{.Alias}}{{if not .Readable}} (not configured any more){{end}}</option>
           {{end}}
         </select>
-        <p class="hint" id="preferAlias-hint">The destination whose copy is read.</p>
+        <p class="hint" id="preferAlias-hint">The destination whose copy is read.{{if $f.Selection}} An archive with no copy there is read from another destination.{{end}}</p>
       </div>
     {{end}}
     </div>
@@ -66,7 +72,7 @@
   <section class="card form-section">
     <header class="section-head">
       <h2>Target</h2>
-      <p class="hint">Where the documents go. The collection is created if it does not exist.</p>
+      <p class="hint">Where the documents go. {{if $f.Selection}}Collections are{{else}}The collection is{{end}} created if {{if $f.Selection}}they do{{else}}it does{{end}} not exist.</p>
     </header>
     <div class="section-body">
       <div class="row">
@@ -85,15 +91,20 @@
         </div>
         <div class="field">
           <label for="targetCollection">Collection</label>
-          <input type="text" id="targetCollection" name="targetCollection" value="{{$f.TargetCollection}}" required autocomplete="off" data-collection>
+          <input type="text" id="targetCollection" name="targetCollection" value="{{$f.TargetCollection}}" {{if $f.Selection}}placeholder="Keep original names" aria-describedby="targetCollection-hint"{{else}}required{{end}} autocomplete="off" data-collection>
         </div>
       </div>
+      {{if $f.Selection}}
+      <p class="hint" id="targetCollection-hint">Leave the collection empty and each archive goes to the collection it came from, in the database above:
+        {{range $i, $o := $f.Origins}}{{if $i}}, {{end}}<code>{{$o.Collection}}</code> ({{$o.Files}} {{if eq $o.Files 1}}file{{else}}files{{end}}, {{number $o.Docs}} documents){{end}}.
+        Name a collection to put everything into that one instead.</p>
+      {{end}}
       <p class="hint">The account needs write access to this database — the <code>readWrite</code> role, or more. A read-only account fails on the first batch, and a dry run cannot tell.</p>
 
       {{if $f.LoopConfig}}
       <div class="notice danger">
         <strong>The config {{$f.LoopConfig}} deletes from this collection</strong>
-        It archives and then deletes matching documents from {{$f.TargetDatabase}}.{{$f.TargetCollection}}. Imported documents that still match its filter will be deleted again on its next run.
+        It archives and then deletes matching documents from {{$f.LoopTarget}}. Imported documents that still match its filter will be deleted again on its next run.
       </div>
       <div class="field inline">
         <input type="checkbox" id="acknowledge" name="acknowledge" value="1" {{if $f.Acknowledge}}checked{{end}}>
@@ -138,7 +149,7 @@
     <button class="btn" type="submit" name="action" value="dryrun" title="Read and check everything; write nothing">Dry run</button>
     <button class="btn primary" type="submit" name="action" value="import"
             data-replace-confirm="Replace documents in the target collection? Every document with a matching _id is overwritten with the archived version."
-            {{if eq $f.Mode "replace"}}data-confirm="Replace documents in {{$f.TargetDatabase}}.{{$f.TargetCollection}}? Every document with a matching _id is overwritten with the archived version."{{end}}>{{template "icon-upload"}} Import</button>
+            {{if eq $f.Mode "replace"}}data-confirm="Replace documents in {{$f.Target}}? Every document with a matching _id is overwritten with the archived version."{{end}}>{{template "icon-upload"}} Import</button>
   </div>
 </form>
 {{end}}

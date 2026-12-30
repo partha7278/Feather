@@ -31,9 +31,9 @@ type ImportRequest struct {
 	Actor   string
 	ActorIP string
 
-	// SourceKind is store.ImportSourceArchive, ImportSourceRun or
-	// ImportSourceUpload. SourceRef is the archive or run id for the first
-	// two.
+	// SourceKind is store.ImportSourceArchive, ImportSourceRun,
+	// ImportSourceSelection or ImportSourceUpload. SourceRef is the archive or
+	// run id for the first two, and store.JoinSelection's list for the third.
 	SourceKind  string
 	SourceRef   string
 	PreferAlias string
@@ -45,6 +45,8 @@ type ImportRequest struct {
 	UploadName  string
 	UploadCodec string
 
+	// TargetCollection may be empty for a selection only: each archive then
+	// goes to the collection it was archived from, in TargetDatabase.
 	TargetAlias      string
 	TargetDatabase   string
 	TargetCollection string
@@ -102,7 +104,7 @@ func (a *App) StartImport(ctx context.Context, req ImportRequest) (id uuid.UUID,
 
 	var artifacts []store.ArtifactWithCopies
 	switch req.SourceKind {
-	case store.ImportSourceArchive, store.ImportSourceRun:
+	case store.ImportSourceArchive, store.ImportSourceRun, store.ImportSourceSelection:
 		artifacts, imp.SourceLabel, err = a.importArtifacts(ctx, req.SourceKind, req.SourceRef)
 		if err != nil {
 			return uuid.Nil, err
@@ -113,8 +115,12 @@ func (a *App) StartImport(ctx context.Context, req ImportRequest) (id uuid.UUID,
 		// them back in their table.
 		for _, item := range artifacts {
 			if item.IsPostgres() {
+				ref := req.SourceRef
+				if req.SourceKind == store.ImportSourceSelection {
+					ref = item.ID.String()
+				}
 				return uuid.Nil, fmt.Errorf("%s holds PostgreSQL rows, and imports write into MongoDB — "+
-					"put them back in their table with: feather restore %s", item.FileName, req.SourceRef)
+					"put them back in their table with: feather restore %s", item.FileName, ref)
 			}
 		}
 		imp.FilesTotal = len(artifacts)
@@ -134,10 +140,15 @@ func (a *App) StartImport(ctx context.Context, req ImportRequest) (id uuid.UUID,
 		return uuid.Nil, fmt.Errorf("unknown import source %q", req.SourceKind)
 	}
 
+	collections, err := importCollections(req, artifacts)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
 	// The target is resolved now rather than in the background so that an
 	// account that cannot connect is a message on the form. A dry run writes
 	// nothing, so it does not need one.
-	var into *mongo.Collection
+	into := map[string]*mongo.Collection{}
 	if !req.DryRun {
 		connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
@@ -145,9 +156,10 @@ func (a *App) StartImport(ctx context.Context, req ImportRequest) (id uuid.UUID,
 		if connectErr != nil {
 			return uuid.Nil, connectErr
 		}
-		into, err = client.Collection(req.TargetDatabase, req.TargetCollection, "")
-		if err != nil {
-			return uuid.Nil, err
+		for _, name := range collections {
+			if into[name], err = client.Collection(req.TargetDatabase, name, ""); err != nil {
+				return uuid.Nil, err
+			}
 		}
 	}
 
@@ -167,9 +179,58 @@ func (a *App) StartImport(ctx context.Context, req ImportRequest) (id uuid.UUID,
 	return imp.ID, nil
 }
 
+// importCollections lists the collections a request writes to.
+func importCollections(req ImportRequest, artifacts []store.ArtifactWithCopies) ([]string, error) {
+	if req.TargetCollection != "" {
+		return []string{req.TargetCollection}, nil
+	}
+	if req.SourceKind != store.ImportSourceSelection {
+		return nil, errors.New("a target collection is required")
+	}
+	return OriginalCollections(artifacts)
+}
+
+// OriginalCollections lists, once each, the collections these archives came
+// from.
+//
+// Two databases can each have a collection of the same name. Putting both into
+// one database would mix them, and where an _id exists in both, one document
+// would silently win. That is refused here; an operator who does want them
+// merged says so by naming the collection.
+func OriginalCollections(artifacts []store.ArtifactWithCopies) ([]string, error) {
+	var names []string
+	from := map[string]string{}
+	for _, item := range artifacts {
+		database, ok := from[item.Collection]
+		if !ok {
+			from[item.Collection] = item.Database
+			names = append(names, item.Collection)
+			continue
+		}
+		if database != item.Database {
+			return nil, fmt.Errorf("the selection has a collection called %s from both %s and %s, which would be mixed together — "+
+				"import them separately, or name one collection to merge them on purpose", item.Collection, database, item.Database)
+		}
+	}
+	return names, nil
+}
+
 // importArtifacts resolves a catalogue source to the archives it names, oldest
-// batch first for a run — the order they were written in.
+// first for a run or a selection — the order they were written in, so that a
+// replace ends with the newest version of a document archived twice.
 func (a *App) importArtifacts(ctx context.Context, kind, ref string) ([]store.ArtifactWithCopies, string, error) {
+	if kind == store.ImportSourceSelection {
+		ids, err := store.ParseSelection(ref)
+		if err != nil {
+			return nil, "", err
+		}
+		found, err := a.Store.ArtifactsByIDs(ctx, ids)
+		if err != nil {
+			return nil, "", err
+		}
+		return found, SelectionLabel(found), nil
+	}
+
 	id, err := uuid.Parse(ref)
 	if err != nil {
 		return nil, "", fmt.Errorf("%q is not an archive or run id", ref)
@@ -193,6 +254,18 @@ func (a *App) importArtifacts(ctx context.Context, kind, ref string) ([]store.Ar
 	return found, label, nil
 }
 
+// SelectionLabel describes a selection of archives in one line.
+func SelectionLabel(artifacts []store.ArtifactWithCopies) string {
+	configs := map[string]bool{}
+	for _, item := range artifacts {
+		configs[item.ConfigName] = true
+	}
+	if len(configs) == 1 {
+		return fmt.Sprintf("%d selected archive(s) of %s", len(artifacts), artifacts[0].ConfigName)
+	}
+	return fmt.Sprintf("%d selected archives of %d configs", len(artifacts), len(configs))
+}
+
 // importProgressEvery bounds how often a running import writes its counters.
 // Every batch would be a write per thousand documents into the one SQLite
 // connection the scheduler also needs; the detail page refreshes every few
@@ -201,7 +274,7 @@ const importProgressEvery = 2 * time.Second
 
 // runImport does the work and closes the row. It runs on the base context, so a
 // browser navigating away does not stop it, and Close waits for it.
-func (a *App) runImport(imp *store.Import, req ImportRequest, artifacts []store.ArtifactWithCopies, into *mongo.Collection) {
+func (a *App) runImport(imp *store.Import, req ImportRequest, artifacts []store.ArtifactWithCopies, into map[string]*mongo.Collection) {
 	ctx := a.baseCtx
 	log := a.Log.With("import", imp.ID.String())
 
@@ -232,7 +305,7 @@ func (a *App) runImport(imp *store.Import, req ImportRequest, artifacts []store.
 	var runErr error
 	switch req.SourceKind {
 	case store.ImportSourceUpload:
-		runErr = a.importUpload(ctx, log, &done, req, into, mode, progress)
+		runErr = a.importUpload(ctx, log, &done, req, into[req.TargetCollection], mode, progress)
 	default:
 		for _, item := range artifacts {
 			// A preference, not a requirement: in a run, an archive written
@@ -243,7 +316,11 @@ func (a *App) runImport(imp *store.Import, req ImportRequest, artifacts []store.
 					prefer = req.PreferAlias
 				}
 			}
-			result, err := restore.Artifact(ctx, log, a.Registry, into, item.Artifact, item.Copies, restore.Options{
+			name := req.TargetCollection
+			if name == "" {
+				name = item.Collection
+			}
+			result, err := restore.Artifact(ctx, log, a.Registry, into[name], item.Artifact, item.Copies, restore.Options{
 				DryRun: req.DryRun, PreferAlias: prefer, Mode: mode, Progress: progress,
 			})
 			addResult(&done, result)

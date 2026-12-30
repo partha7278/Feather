@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/unifers/feather/internal/store"
 )
 
@@ -324,7 +326,135 @@ func TestEntryPointsLinkToTheImportForm(t *testing.T) {
 	}
 }
 
+// Two archives of different collections, ticked together, keep their names in a
+// database the operator has to choose.
+func TestASelectionImportsIntoAnotherDatabase(t *testing.T) {
+	server := testServer(t)
+	createAdmin(t, server)
+	session := signIn(t, server)
+	seedData(t, server)
+	orders := firstSeededArchive(t, server)
+	users := addArchive(t, server, orders, "shop", "users", "mongodb")
+	ctx := context.Background()
+
+	list := get(t, server, "/backups", session).Body.String()
+	for _, id := range []string{orders.ID.String(), users.String()} {
+		if !strings.Contains(list, `name="archive" value="`+id+`"`) {
+			t.Errorf("archive %s has no tick box", id)
+		}
+	}
+
+	body := get(t, server, "/imports/new?selection=1&archive="+orders.ID.String()+"&archive="+users.String(), session).Body.String()
+	for _, want := range []string{`name="sourceKind" value="selection"`, `name="targetDatabase" value=""`,
+		"<code>orders</code>", "<code>users</code>"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("form is missing %s", want)
+		}
+	}
+
+	form := selectionForm("shop_copy", "", orders.ID.String(), users.String())
+	response := post(t, server, "/imports", form, session)
+	if response.Code != http.StatusSeeOther {
+		t.Fatalf("status %d: %s", response.Code, truncateForLog(response.Body.String()))
+	}
+	server.app.Drain(ctx)
+
+	imports, err := server.app.Store.Imports(ctx, 10)
+	if err != nil || len(imports) != 1 {
+		t.Fatalf("got %d imports (%v), want 1", len(imports), err)
+	}
+	if imp := imports[0]; imp.SourceKind != store.ImportSourceSelection || imp.FilesTotal != 2 ||
+		imp.DocsExpected != 200 || imp.TargetDatabase != "shop_copy" || imp.TargetCollection != "" {
+		t.Errorf("unexpected import: %+v", imp)
+	}
+	detail := get(t, server, "/imports/"+imports[0].ID.String(), session).Body.String()
+	if !strings.Contains(detail, "shop_copy.users") {
+		t.Error("the import's page does not say where each archive went")
+	}
+}
+
+func TestSelectionsThatCannotBeImportedAreRefused(t *testing.T) {
+	server := testServer(t)
+	createAdmin(t, server)
+	session := signIn(t, server)
+	_, _, jobID := seedData(t, server)
+	if err := server.app.Store.SetJobDeleteAfterArchive(context.Background(), jobID, true); err != nil {
+		t.Fatal(err)
+	}
+	orders := firstSeededArchive(t, server)
+	users := addArchive(t, server, orders, "shop", "users", "mongodb")
+	otherOrders := addArchive(t, server, orders, "legacy", "orders", "mongodb")
+	rows := addArchive(t, server, orders, "public", "invoices", "postgres")
+	id := orders.ID.String()
+
+	for name, tc := range map[string]struct {
+		form url.Values
+		want string
+	}{
+		"no database":                {selectionForm("", "", id, users.String()), "Database is required"},
+		"same name, two databases":   {selectionForm("copy", "", id, otherOrders.String()), "mixed together"},
+		"postgres rows":              {selectionForm("copy", "", id, rows.String()), "PostgreSQL rows"},
+		"a collection being deleted": {selectionForm("shop", "", id, users.String()), `name="acknowledge"`},
+	} {
+		body := post(t, server, "/imports", tc.form, session).Body.String()
+		if !strings.Contains(body, tc.want) {
+			t.Errorf("%s: expected %q in %s", name, tc.want, truncateForLog(body))
+		}
+	}
+	missing := selectionForm("copy", "", id, "00000000-0000-0000-0000-000000000001")
+	if code := post(t, server, "/imports", missing, session).Code; code != http.StatusNotFound {
+		t.Errorf("a selection with a missing archive gave %d, want 404", code)
+	}
+	assertNoImports(t, server)
+
+	if strings.Contains(get(t, server, "/backups", session).Body.String(), `name="archive" value="`+rows.String()) {
+		t.Error("a PostgreSQL archive can be ticked for import")
+	}
+	empty := get(t, server, "/imports/new?selection=1", session)
+	if empty.Code != http.StatusSeeOther || empty.Header().Get("Location") != "/backups" {
+		t.Errorf("an empty selection gave %d to %q", empty.Code, empty.Header().Get("Location"))
+	}
+
+	// Naming the collection is how the same two are merged on purpose.
+	merge := selectionForm("copy", "all_orders", id, otherOrders.String())
+	if code := post(t, server, "/imports", merge, session).Code; code != http.StatusSeeOther {
+		t.Errorf("a deliberate merge gave %d", code)
+	}
+	server.app.Drain(context.Background())
+}
+
 // --- helpers ---
+
+func selectionForm(database, collection string, ids ...string) url.Values {
+	return url.Values{
+		"sourceKind": {"selection"}, "sourceRef": {store.JoinSelection(ids)}, "preferAlias": {"cold"},
+		"targetAlias": {"prod"}, "targetDatabase": {database}, "targetCollection": {collection},
+		"mode": {"insert"}, "action": {"dryrun"},
+	}
+}
+
+// addArchive catalogues another archive of the same run.
+func addArchive(t *testing.T, server *Server, like store.ArtifactWithCopies, database, collection, engine string) uuid.UUID {
+	t.Helper()
+	artifact := like.Artifact
+	artifact.ID = uuid.Nil
+	artifact.Database, artifact.Collection, artifact.Engine = database, collection, engine
+	artifact.FileName = database + "-" + collection + ".ndjson.gz"
+	_, total, err := server.app.Store.Artifacts(context.Background(), store.ArtifactQuery{Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifact.BatchSeq = int(total) + 1
+	if err := server.app.Store.InsertArtifact(context.Background(), &artifact); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.app.Store.InsertArtifactDestination(context.Background(), &store.ArtifactDestination{
+		ArtifactID: artifact.ID, Alias: "cold", Provider: "s3", Bucket: "archive",
+		ObjectKey: "archive/" + artifact.FileName, SizeBytes: 100}); err != nil {
+		t.Fatal(err)
+	}
+	return artifact.ID
+}
 
 func firstSeededArchive(t *testing.T, server *Server) store.ArtifactWithCopies {
 	t.Helper()

@@ -16,3 +16,7 @@
 .page-imports .main-inner > .notice + .card,
 .page-imports .main-inner > .notice + .grid { margin-top: 16px; }
 .page-imports .run-stats { margin: 16px 0; }
+
+.page-imports .import-files { margin: 0 0 16px; font-size: 13px; }
+.page-imports .import-where + .import-files { margin: 16px 0 0; }
+.page-imports .import-files ul { margin: 8px 0 0; padding-left: 18px; max-height: 260px; overflow-y: auto; }

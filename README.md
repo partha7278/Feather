@@ -175,9 +175,18 @@ and `$date` all work as written. The one addition is relative-time tokens:
 | `{{now-90d}}` | 90 days ago |
 | `{{now-6h}}` | 6 hours ago |
 | `{{now+1d}}` | tomorrow |
+| `{{nowMonth-1}}-01` | the 1st of last month; any day can follow the token |
+| `{{nowMonth}}-31` | the last day of this month |
+| `{{nowMonth-1d}}` | yesterday's date |
 
 They resolve on every run, which is what makes "older than 90 days" keep
 meaning that. A token that is not recognised is an error, not a literal.
+
+On 30 December 2026 the last three are `2026-11-01`, `2026-12-31` and
+`2026-12-29`. The current month is read in the schedule's timezone, and a day the
+month does not have becomes its last day. In a `$date`, or bare in a SQL filter,
+the date means 00:00 UTC, so `<= {{nowMonth}}-31` leaves out most of the last
+day; to cover a whole month use `< {{nowMonth+1}}-01`.
 
 **A PostgreSQL source** — the account, the schema (default `public`) and the
 table, and a filter written as the condition of a `WHERE` clause:
@@ -568,6 +577,13 @@ The control panel can do what `feather restore` does without a shell. Open
 **Imports** in the sidebar, or start from the file you want:
 
 - **Backups → Import into MongoDB** on any archive's row imports that one file.
+- **Backups → tick several archives → Import selected** imports them together,
+  into another database or another MongoDB account. Leave the collection empty
+  and each archive goes to a collection with its original name; name one to put
+  everything into it. The database is left for you to type, and archives from
+  different databases that share a collection name are refused unless you name
+  the collection to merge them into. A selection covers one page of the list.
+  PostgreSQL archives cannot be ticked, since imports write into MongoDB.
 - **Import this run** on a finished run's page imports every archive it wrote,
   oldest batch first.
 - **Imports → New import** uploads a file from your computer instead: NDJSON in

@@ -151,6 +151,15 @@ type Schedule struct {
 	Location      *time.Location `json:"-"`
 }
 
+// LocalTime returns t in the schedule's timezone, which is the one that decides
+// what month it is for a filter's {{nowMonth}} tokens.
+func (s Schedule) LocalTime(t time.Time) time.Time {
+	if s.Location == nil {
+		return t.UTC()
+	}
+	return t.In(s.Location)
+}
+
 type Limits struct {
 	MaxDocsPerRun int      `json:"maxDocsPerRun"`
 	MaxRuntime    Duration `json:"maxRuntime"`

@@ -201,6 +201,9 @@ const (
 	ImportSourceArchive = "archive"
 	ImportSourceRun     = "run"
 	ImportSourceUpload  = "upload"
+	// ImportSourceSelection is several archives ticked in the catalogue. Its
+	// source ref is their ids, joined by JoinSelection.
+	ImportSourceSelection = "selection"
 )
 
 // What an import does with a document whose _id is already in the target.
@@ -268,7 +271,17 @@ func (i Import) Duration() time.Duration {
 }
 
 // Target is the namespace written to, as an operator would write it.
-func (i Import) Target() string { return i.TargetDatabase + "." + i.TargetCollection }
+// Without a collection, a selection's archives each went to the collection they
+// were archived from, in the target database.
+func (i Import) Target() string { return ImportTargetName(i.TargetDatabase, i.TargetCollection) }
+
+// ImportTargetName describes where an import writes, for display.
+func ImportTargetName(database, collection string) string {
+	if collection == "" {
+		return database + " (original collection names)"
+	}
+	return database + "." + collection
+}
 
 // Totals is the headline set of numbers on the dashboard.
 type Totals struct {
