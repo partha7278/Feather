@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/unifers/feather/internal/store"
@@ -196,6 +197,24 @@ func TestPausingAndResumingAConfig(t *testing.T) {
 		if after := len(auditEvents(t, server, step.action)); after != before+1 {
 			t.Errorf("enabled=%q: %q not audited", step.value, step.action)
 		}
+	}
+}
+
+// Delete sits in the row itself, not inside the ⋯ menu, and asks first.
+func TestConfigListShowsADeleteButton(t *testing.T) {
+	server := testServer(t)
+	createAdmin(t, server)
+	session := signIn(t, server)
+	_, _, jobID := seedData(t, server)
+
+	body := get(t, server, "/configs", session).Body.String()
+	form := strings.Index(body, `action="/configs/`+jobID+`/delete" data-confirm="Delete the config orders-archive?`)
+	menu := strings.Index(body, `<details class="row-menu">`)
+	if form < 0 {
+		t.Fatal("the config list has no delete button that asks for confirmation")
+	}
+	if menu < 0 || form > menu {
+		t.Error("the delete button is hidden inside the row menu")
 	}
 }
 

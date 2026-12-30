@@ -91,9 +91,9 @@
 /* --- narrow screens ------------------------------------------------------ */
 
 @media (max-width: 860px) {
-  /* Stacked rows: keep the name clear of the row actions, and let schedule
-     lines wrap inside their half-width slot. */
-  .configs-page .table-wrap table.stack td.first { padding-right: 88px; }
+  /* Stacked rows: keep the name clear of the three row actions (run, delete,
+     more), and let schedule lines wrap inside their half-width slot. */
+  .configs-page .table-wrap table.stack tr:has(> td.actions) > td.first { padding-right: 128px; }
   .configs-page .table-wrap table.stack td.nowrap { white-space: normal; }
   .config-form-page .page-actions { justify-content: flex-start; }
   .config-form-page .cfg-saved-hint { text-align: left; }

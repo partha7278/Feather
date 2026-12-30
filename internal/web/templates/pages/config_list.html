@@ -95,6 +95,10 @@
               </form>
               {{end}}
             {{end}}
+            <form method="post" action="/configs/{{.ID}}/delete" data-confirm="Delete the config {{$job.Name}}? Its archives and run history are kept.">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <button class="btn small danger" type="submit">{{template "icon-trash"}}<span class="label-collapse">Delete</span><span class="visually-hidden"> {{$job.Name}}</span></button>
+            </form>
             <details class="row-menu">
               <summary class="btn small ghost icon-only" aria-label="More actions for {{$job.Name}}" title="More actions">{{template "icon-more"}}</summary>
               <div class="menu" role="menu">
@@ -113,11 +117,6 @@
                 </form>
                 {{end}}
                 {{end}}
-                <div class="menu-sep" role="separator"></div>
-                <form method="post" action="/configs/{{.ID}}/delete" data-confirm="Remove the config {{$job.Name}}? Its archives and run history are kept.">
-                  <input type="hidden" name="csrf" value="{{$.CSRF}}">
-                  <button class="menu-item danger" type="submit" role="menuitem">{{template "icon-trash"}}Remove</button>
-                </form>
               </div>
             </details>
           </td>
