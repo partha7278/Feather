@@ -354,14 +354,14 @@
   </div>
 
   <div class="table-wrap" tabindex="0" role="region" aria-label="Administrators">
-    <table>
+    <table class="stack">
       <thead><tr><th scope="col">Email</th><th scope="col">Added</th><th scope="col">Last signed in</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
       <tbody>
       {{range .Data.Admins}}
         <tr>
           <td class="first"><span class="admin-who"><span class="avatar" aria-hidden="true">{{slice .Email 0 1}}</span>{{.Email}}</span>{{if eq .ID $.User.ID}} <span class="badge muted">You</span>{{end}}</td>
-          <td class="small dim">{{datetime .CreatedAt}}</td>
-          <td class="small dim">{{since .LastLoginAt}}</td>
+          <td class="small dim" data-label="Added">{{datetime .CreatedAt}}</td>
+          <td class="small dim" data-label="Last signed in">{{since .LastLoginAt}}</td>
           <td class="actions">
             {{if ne .ID $.User.ID}}
             <form method="post" action="/settings/admins/{{.ID}}/delete" data-confirm="Remove {{.Email}}?">

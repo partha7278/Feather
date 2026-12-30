@@ -176,17 +176,17 @@
     <a class="btn small ghost" href="/runs">All runs</a>
   </div>
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="recent-title">
-    <table class="runs-table">
+    <table class="runs-table stack">
       <thead><tr><th scope="col">Config</th><th scope="col">Status</th><th scope="col">Started</th><th scope="col" class="num">Archived</th><th scope="col" class="num">Deleted</th><th scope="col" class="num">Stored</th></tr></thead>
       <tbody>
       {{range .Data.Recent}}
         <tr>
           <td class="first"><a class="row-link" href="/runs/{{.RunID}}">{{.ConfigName}}<span class="visually-hidden">, run started {{datetime .StartedAt}}</span></a>{{if and .DryRun (ne (print .Status) "dry_run")}} <span class="badge muted">Dry run</span>{{end}}{{if .Error}}<div class="row-error" title="{{.Error}}">{{truncate 400 .Error}}</div>{{end}}</td>
-          <td>{{if eq (print .Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>{{end}}{{if not .FinishedAt}}{{with phaseLabel .Phase}}<div class="small dim run-phase">{{.}}</div>{{end}}{{end}}</td>
-          <td class="nowrap dim"><time datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z"}}" title="{{datetime .StartedAt}}">{{since .StartedAt}}</time></td>
-          <td class="num">{{if eq .DocsArchived 0}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">0</span>{{else}}{{number .DocsArchived}}{{end}}</td>
-          <td class="num">{{if eq .DocsDeleted 0}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">0</span>{{else}}{{number .DocsDeleted}}{{end}}</td>
-          <td class="num">{{if eq .BytesStored 0}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">0 B</span>{{else}}{{bytes .BytesStored}}{{end}}</td>
+          <td data-label="Status">{{if eq (print .Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>{{end}}{{if not .FinishedAt}}{{with phaseLabel .Phase}}<div class="small dim run-phase">{{.}}</div>{{end}}{{end}}</td>
+          <td class="nowrap dim" data-label="Started"><time datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z"}}" title="{{datetime .StartedAt}}">{{since .StartedAt}}</time></td>
+          <td class="num" data-label="Archived">{{if eq .DocsArchived 0}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">0</span>{{else}}{{number .DocsArchived}}{{end}}</td>
+          <td class="num" data-label="Deleted">{{if eq .DocsDeleted 0}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">0</span>{{else}}{{number .DocsDeleted}}{{end}}</td>
+          <td class="num" data-label="Stored">{{if .DryRun}}<span class="small dim" title="Dry run: {{bytes .BytesStored}} compressed, nothing uploaded">not uploaded</span>{{else if eq .BytesStored 0}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">0 B</span>{{else}}{{bytes .BytesStored}}{{end}}</td>
         </tr>
       {{end}}
       </tbody>

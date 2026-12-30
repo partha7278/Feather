@@ -5,6 +5,7 @@
 
 /* The mode choice is the one radio group in the panel. */
 .page-imports .import-modes { flex-direction: column; flex-wrap: nowrap; gap: 12px; }
+.page-imports .import-modes:has(+ [hidden]) { margin-bottom: 0; }
 .page-imports .import-modes .field.inline { margin: 0; }
 .page-imports .import-modes input[type="radio"] { margin: 3px 0 0; accent-color: var(--primary); flex: none; }
 

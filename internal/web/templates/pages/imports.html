@@ -19,12 +19,12 @@
 <div class="card flush">
   {{if .Data.Imports}}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Imports">
-    <table class="runs-table imports-table">
+    <table class="runs-table imports-table stack">
       <thead>
         <tr>
           <th scope="col">Source</th><th scope="col">Status</th><th scope="col">Target</th><th scope="col">Started</th>
-          <th scope="col" class="num">Duration</th><th scope="col" class="num">Read</th><th scope="col" class="num">Inserted</th>
-          <th scope="col" class="num">Already present</th><th scope="col" class="num">Replaced</th>
+          <th scope="col" class="num imp-duration">Duration</th><th scope="col" class="num">Read</th><th scope="col" class="num">Inserted</th>
+          <th scope="col" class="num imp-present">Already present</th><th scope="col" class="num imp-replaced">Replaced</th>
         </tr>
       </thead>
       <tbody>
@@ -37,14 +37,14 @@
             {{if eq .Mode "replace"}}<span class="badge warn">Replace</span>{{end}}
             {{if .Error}}<div class="row-error" title="{{.Error}}">{{truncate 400 .Error}}</div>{{end}}
           </td>
-          <td><span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span></td>
-          <td class="nowrap">{{.Target}}<div class="dim small">on {{.TargetAlias}} · by {{.Actor}}</div></td>
-          <td class="nowrap" title="{{since .StartedAt}}">{{datetime .StartedAt}}</td>
-          <td class="num dim">{{duration .Duration}}</td>
-          <td class="num{{if eq .DocsRead 0}} zero{{end}}">{{number .DocsRead}}</td>
-          <td class="num{{if eq .DocsInserted 0}} zero{{end}}">{{number .DocsInserted}}</td>
-          <td class="num{{if eq .DocsPresent 0}} zero{{end}}">{{number .DocsPresent}}</td>
-          <td class="num{{if eq .DocsReplaced 0}} zero{{end}}">{{number .DocsReplaced}}</td>
+          <td data-label="Status"><span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span></td>
+          <td data-label="Target">{{.Target}}<div class="dim small">on {{.TargetAlias}} · by {{.Actor}}</div></td>
+          <td class="nowrap" data-label="Started" title="{{since .StartedAt}}">{{datetime .StartedAt}}</td>
+          <td class="num dim imp-duration" data-label="Duration">{{duration .Duration}}</td>
+          <td class="num{{if eq .DocsRead 0}} zero{{end}}" data-label="Read">{{number .DocsRead}}</td>
+          <td class="num{{if eq .DocsInserted 0}} zero{{end}}" data-label="Inserted">{{number .DocsInserted}}</td>
+          <td class="num{{if eq .DocsPresent 0}} zero{{end}} imp-present" data-label="Already present">{{number .DocsPresent}}</td>
+          <td class="num{{if eq .DocsReplaced 0}} zero{{end}} imp-replaced" data-label="Replaced">{{number .DocsReplaced}}</td>
         </tr>
       {{end}}
       </tbody>
@@ -54,9 +54,9 @@
   <div class="empty">
     <span class="empty-icon">{{template "icon-upload"}}</span>
     <h3>Nothing has been imported yet</h3>
-    <p>Pick an archive in Backups and choose “Import into MongoDB”, or upload an NDJSON file.</p>
+    <p>Pick an archive in Archives and choose “Import into MongoDB”, or upload an NDJSON file.</p>
     <div class="button-row">
-      <a class="btn" href="/backups">Go to backups</a>
+      <a class="btn" href="/backups">Go to archives</a>
       <a class="btn" href="/imports/new">Upload a file</a>
     </div>
   </div>

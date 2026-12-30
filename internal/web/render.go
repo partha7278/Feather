@@ -14,6 +14,7 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/unifers/feather/internal/config"
 	"github.com/unifers/feather/internal/store"
@@ -238,6 +239,8 @@ var templateFuncs = template.FuncMap{
 	"phaseLabel":  phaseLabel,
 	"lower":       strings.ToLower,
 	"auditLabel":  auditLabel,
+	"auditKind":   auditKindLabel,
+	"plural":      plural,
 	"prettyJSON":  prettyJSON,
 	"compactJSON": compactJSON,
 	"truncate":    truncateText,
@@ -377,7 +380,7 @@ func statusTone(status any) string {
 		return "good"
 	case "running", "uploaded", "pending":
 		return "busy"
-	case "partial", "dry_run", "skipped":
+	case "partial", "skipped":
 		return "warn"
 	case "failed":
 		return "bad"
@@ -416,7 +419,19 @@ func truncateText(length int, value any) string {
 	if len(text) <= length {
 		return text
 	}
+	// Never cut through the middle of a multi-byte character.
+	for length > 0 && !utf8.RuneStart(text[length]) {
+		length--
+	}
 	return text[:length] + "…"
+}
+
+// plural picks the word that agrees with a count.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 func sliceContains(list []string, want string) bool {

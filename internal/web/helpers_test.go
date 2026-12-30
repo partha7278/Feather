@@ -196,9 +196,9 @@ func TestStatusTone(t *testing.T) {
 	cases := map[string]string{
 		"success": "good", "verified": "good", "ok": "good",
 		"running": "busy", "uploaded": "busy", "pending": "busy",
-		"partial": "warn", "dry_run": "warn", "skipped": "warn",
+		"partial": "warn", "skipped": "warn",
 		"failed":  "bad",
-		"unknown": "muted", "": "muted",
+		"dry_run": "muted", "unknown": "muted", "": "muted",
 	}
 	for status, want := range cases {
 		if got := statusTone(status); got != want {

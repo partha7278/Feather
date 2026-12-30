@@ -21,6 +21,14 @@
 .acct-where .small { margin-top: 2px; }
 .acct-where .small .mono { font-size: 12px; }
 
+@media (min-width: 861px) and (max-width: 1360px) {
+  .acct-table td.first { min-width: 8rem; }
+  .acct-table .acct-where { min-width: 9rem; }
+  .acct-table .acct-check { min-width: 9rem; }
+  .acct-table .acct-check .status + .dim { white-space: normal; }
+  .acct-table .acct-check > .dim { max-width: 11rem; }
+  .acct-table .acct-where { max-width: 11rem; }
+}
 .acct-check { min-width: 12rem; }
 .acct-check .clamp { margin-top: 4px; max-width: 34ch; }
 .acct-check .status + .dim { white-space: nowrap; }

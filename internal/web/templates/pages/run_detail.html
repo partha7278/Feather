@@ -98,11 +98,11 @@
   <div class="stat"><div class="label">Matched</div><div class="value{{if eq $run.DocsMatched 0}} zero{{end}}">{{number $run.DocsMatched}}</div><div class="sub">selected by the filter</div></div>
   <div class="stat"><div class="label">Scanned</div><div class="value{{if eq $run.DocsScanned 0}} zero{{end}}">{{number $run.DocsScanned}}</div><div class="sub">documents read</div></div>
   {{if $dry}}
-  <div class="stat"><div class="label">Would archive</div><div class="value{{if eq $run.DocsArchived 0}} zero{{end}}">{{number $run.DocsArchived}}</div><div class="sub">in {{$run.Batches}} file(s)</div></div>
+  <div class="stat"><div class="label">Would archive</div><div class="value{{if eq $run.DocsArchived 0}} zero{{end}}">{{number $run.DocsArchived}}</div><div class="sub">in {{$run.Batches}} {{plural $run.Batches "file" "files"}}</div></div>
   <div class="stat"><div class="label">Would delete</div><div class="value zero">—</div><div class="sub">the archived documents, if the config deletes</div></div>
   <div class="stat"><div class="label">Compressed size</div><div class="value{{if eq $run.BytesStored 0}} zero{{end}}">{{bytes $run.BytesStored}}</div><div class="sub">not uploaded</div></div>
   {{else}}
-  <div class="stat"><div class="label">Archived</div><div class="value{{if eq $run.DocsArchived 0}} zero{{end}}">{{number $run.DocsArchived}}</div><div class="sub">in {{$run.Batches}} file(s)</div></div>
+  <div class="stat"><div class="label">Archived</div><div class="value{{if eq $run.DocsArchived 0}} zero{{end}}">{{number $run.DocsArchived}}</div><div class="sub">in {{$run.Batches}} {{plural $run.Batches "file" "files"}}</div></div>
   <div class="stat{{if gt $run.DocsDeleted 0}} warn{{end}}"><div class="label">Deleted</div><div class="value{{if eq $run.DocsDeleted 0}} zero{{end}}">{{number $run.DocsDeleted}}</div><div class="sub">removed from the source</div></div>
   <div class="stat"><div class="label">Stored</div><div class="value{{if eq $run.BytesStored 0}} zero{{end}}">{{bytes $run.BytesStored}}</div><div class="sub">compressed, per copy</div></div>
   {{end}}

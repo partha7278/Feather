@@ -4,28 +4,41 @@
     <h1>Runs</h1>
     <p>Every run, scheduled or started by hand, with what it read, stored and deleted.</p>
   </div>
-  <div class="page-actions">
-    <form method="get" action="/runs" class="button-row">
-      <label class="visually-hidden" for="run-config">Config</label>
+</div>
+
+<div class="card flush">
+  {{if or .Data.Runs .Data.ConfigName .Data.Status}}
+  <form method="get" action="/runs" class="filters toolbar">
+    <div class="field">
+      <label for="run-config">Config</label>
       <select id="run-config" name="config" data-autosubmit>
         <option value="">All configs</option>
+        {{if and .Data.ConfigName (not .Data.KnownJob)}}<option value="{{.Data.ConfigName}}" selected>{{.Data.ConfigName}} (removed)</option>{{end}}
         {{range .Data.Jobs}}
           <option value="{{.Config.Name}}" {{if eq .Config.Name $.Data.ConfigName}}selected{{end}}>{{.Config.Name}}</option>
         {{end}}
       </select>
-      <button class="btn" type="submit" data-autosubmit-fallback>Filter</button>
-    </form>
-  </div>
-</div>
-
-<div class="card flush">
+    </div>
+    <div class="field">
+      <label for="run-status">Status</label>
+      <select id="run-status" name="status" data-autosubmit>
+        <option value="">All statuses</option>
+        {{range .Data.Statuses}}
+          <option value="{{.}}" {{if eq (print .) $.Data.Status}}selected{{end}}>{{statusLabel .}}</option>
+        {{end}}
+      </select>
+    </div>
+    <button class="btn" type="submit" data-autosubmit-fallback>Filter</button>
+    {{if or .Data.ConfigName .Data.Status}}<a class="btn ghost" href="/runs">Clear</a>{{end}}
+  </form>
+  {{end}}
   {{if .Data.Runs}}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Runs">
-    <table class="runs-table">
+    <table class="runs-table runs-list stack">
       <thead>
         <tr>
-          <th scope="col">Config</th><th scope="col">Status</th><th scope="col">Trigger</th><th scope="col">Started</th><th scope="col" class="num">Duration</th>
-          <th scope="col" class="num">Scanned</th><th scope="col" class="num">Archived</th><th scope="col" class="num">Deleted</th>
+          <th scope="col">Config</th><th scope="col">Status</th><th scope="col" class="run-trigger">Trigger</th><th scope="col">Started</th><th scope="col" class="num">Duration</th>
+          <th scope="col" class="num run-scanned">Scanned</th><th scope="col" class="num">Archived</th><th scope="col" class="num">Deleted</th>
           <th scope="col" class="num">Stored</th>
         </tr>
       </thead>
@@ -37,23 +50,34 @@
             {{if and .DryRun (ne (print .Status) "dry_run")}}<span class="badge muted">Dry run</span>{{end}}
             {{if .Error}}<div class="row-error" title="{{.Error}}">{{truncate 400 .Error}}</div>{{end}}
           </td>
-          <td>{{if eq (print .Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>{{end}}{{if not .FinishedAt}}{{with phaseLabel .Phase}}<div class="small dim run-phase">{{.}}</div>{{end}}{{end}}</td>
-          <td class="small dim nowrap">{{if eq (print .Trigger) "cron"}}Scheduled{{else if eq (print .Trigger) "ui"}}Control panel{{else if eq (print .Trigger) "manual"}}Command line{{else}}{{.Trigger}}{{end}}</td>
-          <td class="nowrap" title="{{since .StartedAt}}">{{datetime .StartedAt}}</td>
-          <td class="num dim">{{duration .Duration}}</td>
-          <td class="num{{if eq .DocsScanned 0}} zero{{end}}">{{number .DocsScanned}}</td>
-          <td class="num{{if eq .DocsArchived 0}} zero{{else if .DryRun}} dim{{end}}"{{if .DryRun}} title="Dry run: would archive {{number .DocsArchived}}"{{end}}>{{number .DocsArchived}}</td>
-          <td class="num{{if eq .DocsDeleted 0}} zero{{else}} deleted{{end}}">{{number .DocsDeleted}}</td>
-          {{if .DryRun}}<td class="num dim not-uploaded" title="Dry run: {{bytes .BytesStored}} compressed, nothing uploaded">not uploaded</td>{{else}}<td class="num{{if eq .BytesStored 0}} zero{{end}}">{{bytes .BytesStored}}</td>{{end}}
+          <td data-label="Status">{{if eq (print .Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>{{end}}{{if not .FinishedAt}}{{with phaseLabel .Phase}}<div class="small dim run-phase">{{.}}</div>{{end}}{{end}}</td>
+          <td class="small dim nowrap run-trigger" data-label="Trigger">{{if eq (print .Trigger) "cron"}}Scheduled{{else if eq (print .Trigger) "ui"}}Control panel{{else if eq (print .Trigger) "manual"}}Command line{{else}}{{.Trigger}}{{end}}</td>
+          <td class="nowrap" data-label="Started" title="{{since .StartedAt}}">{{datetime .StartedAt}}</td>
+          <td class="num dim" data-label="Duration">{{duration .Duration}}</td>
+          <td class="num{{if eq .DocsScanned 0}} zero{{end}} run-scanned" data-label="Scanned">{{number .DocsScanned}}</td>
+          <td class="num{{if eq .DocsArchived 0}} zero{{else if .DryRun}} dim{{end}}" data-label="Archived"{{if .DryRun}} title="Dry run: would archive {{number .DocsArchived}}"{{end}}>{{number .DocsArchived}}</td>
+          <td class="num{{if eq .DocsDeleted 0}} zero{{else}} deleted{{end}}" data-label="Deleted">{{number .DocsDeleted}}</td>
+          {{if .DryRun}}<td class="num dim not-uploaded" data-label="Stored" title="Dry run: {{bytes .BytesStored}} compressed, nothing uploaded">not uploaded</td>{{else}}<td class="num{{if eq .BytesStored 0}} zero{{end}}" data-label="Stored">{{bytes .BytesStored}}</td>{{end}}
         </tr>
       {{end}}
       </tbody>
     </table>
   </div>
+  <div class="pager">
+    <span>{{number .Data.Total}} {{if eq .Data.Total 1}}run{{else}}runs{{end}}{{if gt .Data.Pages 1}} · page {{.Data.Page}} of {{.Data.Pages}}{{end}}</span>
+    <span>
+      {{if .Data.HasPrev}}<a class="btn small" href="/runs{{queryString "config" .Data.ConfigName "status" .Data.Status "page" (sub .Data.Page 1)}}">Previous</a>{{end}}
+      {{if .Data.HasNext}}<a class="btn small" href="/runs{{queryString "config" .Data.ConfigName "status" .Data.Status "page" (add .Data.Page 1)}}">Next</a>{{end}}
+    </span>
+  </div>
   {{else}}
   <div class="empty">
-    <span class="empty-icon">{{template "icon-activity"}}</span>
-    {{if .Data.ConfigName}}
+    <span class="empty-icon">{{if .Data.Status}}{{template "icon-search"}}{{else}}{{template "icon-activity"}}{{end}}</span>
+    {{if .Data.Status}}
+    <h3>No runs match these filters</h3>
+    <p>Try another status or config, or clear the filters to see every run.</p>
+    <a class="btn" href="/runs">Clear filters</a>
+    {{else if .Data.ConfigName}}
     <h3>No runs for {{.Data.ConfigName}}</h3>
     <p>This config has not run yet, or its history has been cleared.</p>
     <a class="btn" href="/runs">Show all runs</a>

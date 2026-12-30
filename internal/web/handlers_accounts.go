@@ -123,6 +123,11 @@ func (s *Server) handleMongoTest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMongoDelete(w http.ResponseWriter, r *http.Request) {
+	// Looked up first: afterwards there is no name left to record.
+	name := ""
+	if record, err := s.app.Store.MongoSourceByID(r.Context(), r.PathValue("id")); err == nil {
+		name = record.Alias
+	}
 	if err := s.app.Store.DeleteMongoSource(r.Context(), r.PathValue("id")); err != nil {
 		var inUse *store.ErrInUse
 		if errors.As(err, &inUse) {
@@ -137,7 +142,7 @@ func (s *Server) handleMongoDelete(w http.ResponseWriter, r *http.Request) {
 		s.log.Warn("deleted, but could not reload configuration", "error", err)
 	}
 
-	s.audit(r, store.AuditSourceDeleted, "mongo_source", r.PathValue("id"), "")
+	s.audit(r, store.AuditSourceDeleted, "mongo_source", r.PathValue("id"), name)
 	s.setFlash(w, "ok", "Removed the MongoDB account.")
 	http.Redirect(w, r, "/mongo", http.StatusSeeOther)
 }
@@ -276,7 +281,7 @@ func (s *Server) handleDestinationSave(w http.ResponseWriter, r *http.Request) {
 		s.log.Warn("saved, but could not reload configuration", "error", err)
 	}
 
-	s.audit(r, store.AuditDestSaved, "destination", record.Alias, string(record.Provider))
+	s.audit(r, store.AuditDestSaved, "destination", record.Alias, record.Provider.Label())
 
 	// A Drive account with an OAuth client is stored before it is authorised, so
 	// the next step is the connect button rather than the destination list.
@@ -328,6 +333,11 @@ func (s *Server) handleDestinationTest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDestinationDelete(w http.ResponseWriter, r *http.Request) {
+	// Looked up first: afterwards there is no name left to record.
+	name := ""
+	if record, err := s.app.Store.DestinationByID(r.Context(), r.PathValue("id")); err == nil {
+		name = record.Alias
+	}
 	if err := s.app.Store.DeleteDestination(r.Context(), r.PathValue("id")); err != nil {
 		var inUse *store.ErrInUse
 		if errors.As(err, &inUse) {
@@ -342,8 +352,8 @@ func (s *Server) handleDestinationDelete(w http.ResponseWriter, r *http.Request)
 		s.log.Warn("deleted, but could not reload configuration", "error", err)
 	}
 
-	s.audit(r, store.AuditDestDeleted, "destination", r.PathValue("id"), "archives already written stay listed")
-	s.setFlash(w, "ok", "Removed the destination. Archives already written to it stay listed under Backups.")
+	s.audit(r, store.AuditDestDeleted, "destination", r.PathValue("id"), name+"; archives already written stay listed")
+	s.setFlash(w, "ok", "Removed the destination. Archives already written to it stay listed under Archives.")
 	http.Redirect(w, r, "/destinations", http.StatusSeeOther)
 }
 

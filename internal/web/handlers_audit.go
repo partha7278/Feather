@@ -39,7 +39,7 @@ func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
 
 	pages := int((total + auditPageSize - 1) / auditPageSize)
 	s.render(w, r, "audit", pageData{
-		Title: "Activity",
+		Title: "Audit log",
 		Nav:   "audit",
 		Data: map[string]any{
 			"Events":  events,
@@ -68,6 +68,7 @@ var auditActionLabels = []struct{ Action, Label string }{
 	{store.AuditImportReplaceStarted, "Import started, overwriting by _id"},
 	{store.AuditImportStarted, "Import started"},
 	{store.AuditImportFinished, "Import finished"},
+	{store.AuditArchiveDownloaded, "Archive downloaded"},
 	{store.AuditArchiveRenamed, "Archive renamed"},
 	{store.AuditSourceSaved, "MongoDB account saved"},
 	{store.AuditSourceDeleted, "MongoDB account removed"},
@@ -80,7 +81,12 @@ var auditActionLabels = []struct{ Action, Label string }{
 	{store.AuditAdminCreated, "Administrator added"},
 	{store.AuditAdminDeleted, "Administrator removed"},
 	{store.AuditPasswordChanged, "Password changed"},
+	{store.AuditSignedIn, "Signed in"},
+	{store.AuditSignInFailed, "Sign-in failed"},
+	{store.AuditSignedOut, "Signed out"},
 	{store.AuditSettingsSaved, "Settings saved"},
+	{store.AuditMasterKeyDownloaded, "Master key downloaded"},
+	{store.AuditDatabaseBackedUp, "Database backup taken"},
 	{store.AuditBundleExported, "Bundle exported"},
 	{store.AuditBundleImported, "Bundle imported"},
 }
@@ -94,4 +100,27 @@ func auditLabel(action string) string {
 		}
 	}
 	return action
+}
+
+// auditKindLabel is what a target is, in words, falling back to the raw kind.
+func auditKindLabel(kind string) string {
+	switch kind {
+	case "config":
+		return "Retention config"
+	case "mongo_source":
+		return "MongoDB account"
+	case "postgres_source":
+		return "PostgreSQL account"
+	case "destination":
+		return "Destination"
+	case "archive":
+		return "Archive"
+	case "import":
+		return "Import"
+	case "admin":
+		return "Administrator"
+	case "instance":
+		return "This Feather"
+	}
+	return kind
 }

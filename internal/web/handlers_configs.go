@@ -397,10 +397,10 @@ func engineLabel(job *config.JobConfig) string {
 func auditConfigDetail(job *config.JobConfig) string {
 	retention := "archive only"
 	if job.Retention.DeleteAfterArchive {
-		retention = "DELETES from " + engineLabel(job) + " after archiving"
+		retention = store.AuditDeletesMarker + engineLabel(job) + " after archiving"
 	}
-	return fmt.Sprintf("%s %s.%s -> %v; %s", engineLabel(job), job.Source.Database, job.Source.Collection,
-		job.Destinations, retention)
+	return fmt.Sprintf("%s %s.%s → %s; %s", engineLabel(job), job.Source.Database, job.Source.Collection,
+		strings.Join(job.Destinations, ", "), retention)
 }
 
 func (s *Server) handleConfigEnabled(w http.ResponseWriter, r *http.Request) {
@@ -417,7 +417,11 @@ func (s *Server) handleConfigEnabled(w http.ResponseWriter, r *http.Request) {
 	if enabled {
 		action = store.AuditConfigEnabled
 	}
-	s.audit(r, action, "config", r.PathValue("id"), "")
+	name := ""
+	if record, err := s.app.Store.JobByID(r.Context(), r.PathValue("id")); err == nil {
+		name = record.Config.Name
+	}
+	s.audit(r, action, "config", r.PathValue("id"), name)
 
 	if enabled {
 		s.setFlash(w, "ok", "Config resumed — it will run on its schedule again.")

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -61,6 +62,10 @@ const (
 	AuditBundleImported = "settings.bundle_imported"
 )
 
+// AuditDeletesMarker is how the detail of a saved config says that it deletes
+// from its source.
+const AuditDeletesMarker = "DELETES from "
+
 // AuditEvent is one recorded change.
 type AuditEvent struct {
 	ID         string
@@ -80,6 +85,9 @@ func (e AuditEvent) Destructive() bool {
 	case AuditDeletionEnabled, AuditConfigDeleted, AuditSourceDeleted, AuditPostgresDeleted,
 		AuditDestDeleted, AuditAdminDeleted, AuditBundleImported, AuditImportReplaceStarted:
 		return true
+	case AuditConfigSaved:
+		// Saving a config with deletion on arms it just as the switch does.
+		return strings.Contains(e.Detail, AuditDeletesMarker)
 	}
 	return false
 }
@@ -107,7 +115,7 @@ func (s *Store) RecordAudit(ctx context.Context, event AuditEvent) error {
 	return nil
 }
 
-// AuditQuery narrows the audit listing.
+// AuditQuery narrows the audit listing. Every field matches exactly.
 type AuditQuery struct {
 	Action     string
 	TargetKind string

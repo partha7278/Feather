@@ -98,10 +98,13 @@
 
 /* --- backups -------------------------------------------------------------- */
 
-.backups-table td.first { min-width: 336px; }
-@media (max-width: 1320px) { .backups-table td.first { min-width: 300px; } }
-/* A long namespace wraps, so it cannot push the table wider than its card. */
-.backups-table td[data-label="Config"] .dim { white-space: normal; overflow-wrap: anywhere; }
+.backups-table td.first { min-width: 300px; }
+/* A long namespace is cut with an ellipsis (the whole of it is in its title),
+   so it cannot push the table wider than its card or break inside a word. */
+.backups-table .namespace { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Names and their details share one left edge, tickable or not. */
+.backups-table.has-picks td.first > .file-name { display: block; }
+.backups-table.has-picks td.first > .file-name, .backups-table.has-picks .file-meta { margin-left: 26px; }
 /* On a phone the actions cells are layered; an open menu goes over the rows
    below it. */
 .backups-table td.actions:has(> .row-menu[open]) { z-index: 31; }
@@ -172,8 +175,7 @@
 /* --- narrow screens -------------------------------------------------------- */
 
 @media (max-width: 860px) {
-  .runs-table td.first { min-width: 10rem; }
-  .runs-table .row-error { max-width: 12rem; }
+  .runs-table .row-error { max-width: none; }
 
   .run-meta { gap: 4px 16px; }
   .run-meta > div:last-child { flex-basis: 100%; }
@@ -223,3 +225,21 @@
   .run-step.active .run-step-mark { animation: none; border-top-color: var(--busy); background: var(--busy); }
 }
 .run-phase { margin-top: 2px; }
+
+/* Laptop and tablet widths. Last, so it wins over the base rules above. */
+@media (min-width: 861px) and (max-width: 1360px) {
+  .backups-table td.first { min-width: 230px; }
+  .backups-table .namespace { max-width: 8rem; }
+  .backups-table td, .backups-table th { padding-right: 10px; }
+  .files-table td.file-cell { min-width: 200px; }
+  .files-table td.copies-cell { min-width: 260px; }
+  /* All of these are on the run's or import's own page. */
+  .runs-list .run-trigger, .runs-list .run-scanned,
+  .imports-table .imp-duration, .imports-table .imp-present, .imports-table .imp-replaced { display: none; }
+  .runs-table .row-error { max-width: 26ch; }
+  .audit-table td.what { min-width: 8rem; }
+  .audit-table td.target { min-width: 7rem; }
+  .audit-table td.target .mono { overflow-wrap: anywhere; }
+  .audit-table td.who { min-width: 8rem; }
+  .audit-table td.detail { min-width: 10rem; }
+}

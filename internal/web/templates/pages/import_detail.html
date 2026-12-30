@@ -58,7 +58,7 @@
 {{end}}
 
 <div class="grid stats strip run-stats">
-  <div class="stat"><div class="label">Read</div><div class="value{{if eq $imp.DocsRead 0}} zero{{end}}">{{number $imp.DocsRead}}</div><div class="sub">from {{$imp.FilesDone}} of {{$imp.FilesTotal}} file(s)</div></div>
+  <div class="stat"><div class="label">Read</div><div class="value{{if eq $imp.DocsRead 0}} zero{{end}}">{{number $imp.DocsRead}}</div><div class="sub">from {{$imp.FilesDone}} of {{$imp.FilesTotal}} {{plural $imp.FilesTotal "file" "files"}}</div></div>
   <div class="stat"><div class="label">{{if $imp.DryRun}}Would write{{else}}Inserted{{end}}</div><div class="value{{if eq $imp.DocsInserted 0}} zero{{end}}">{{number $imp.DocsInserted}}</div><div class="sub">{{if $imp.DryRun}}nothing was written{{else}}new documents{{end}}</div></div>
   <div class="stat"><div class="label">Already present</div><div class="value{{if eq $imp.DocsPresent 0}} zero{{end}}">{{number $imp.DocsPresent}}</div><div class="sub">left as they were</div></div>
   {{if $replace}}<div class="stat{{if gt $imp.DocsReplaced 0}} warn{{end}}"><div class="label">Replaced</div><div class="value{{if eq $imp.DocsReplaced 0}} zero{{end}}">{{number $imp.DocsReplaced}}</div><div class="sub">overwritten by _id</div></div>{{end}}

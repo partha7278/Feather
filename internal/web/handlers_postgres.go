@@ -121,6 +121,11 @@ func (s *Server) handlePostgresTest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePostgresDelete(w http.ResponseWriter, r *http.Request) {
+	// Looked up first: afterwards there is no name left to record.
+	name := ""
+	if record, err := s.app.Store.PostgresSourceByID(r.Context(), r.PathValue("id")); err == nil {
+		name = record.Alias
+	}
 	if err := s.app.Store.DeletePostgresSource(r.Context(), r.PathValue("id")); err != nil {
 		s.setFlash(w, "error", "%s", err.Error())
 		http.Redirect(w, r, "/postgres", http.StatusSeeOther)
@@ -130,7 +135,7 @@ func (s *Server) handlePostgresDelete(w http.ResponseWriter, r *http.Request) {
 		s.log.Warn("deleted, but could not reload configuration", "error", err)
 	}
 
-	s.audit(r, store.AuditPostgresDeleted, "postgres_source", r.PathValue("id"), "")
+	s.audit(r, store.AuditPostgresDeleted, "postgres_source", r.PathValue("id"), name)
 	s.setFlash(w, "ok", "Removed the PostgreSQL account.")
 	http.Redirect(w, r, "/postgres", http.StatusSeeOther)
 }

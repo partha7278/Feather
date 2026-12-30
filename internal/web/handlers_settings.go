@@ -328,13 +328,17 @@ func (s *Server) handleAdminDelete(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/settings", http.StatusSeeOther)
 		return
 	}
+	name := ""
+	if admin, err := s.app.Store.AdminByID(r.Context(), id); err == nil {
+		name = admin.Email
+	}
 	if err := s.app.Store.DeleteAdmin(r.Context(), id); err != nil {
 		s.setFlash(w, "error", "%s", err.Error())
 		http.Redirect(w, r, "/settings", http.StatusSeeOther)
 		return
 	}
 
-	s.audit(r, store.AuditAdminDeleted, "admin", id, "")
+	s.audit(r, store.AuditAdminDeleted, "admin", id, name)
 	s.log.Info("administrator removed", "id", id, "by", user.Email)
 	s.setFlash(w, "ok", "Administrator removed.")
 	http.Redirect(w, r, "/settings", http.StatusSeeOther)

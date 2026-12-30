@@ -214,7 +214,7 @@ func (s *Server) loadImportSource(ctx context.Context, state *importFormState) e
 			return store.ErrNotFound
 		}
 		state.Artifacts = found
-		state.SourceLabel = fmt.Sprintf("%d archive(s) from one run", len(found))
+		state.SourceLabel = fmt.Sprintf("%d %s from one run", len(found), plural(len(found), "archive", "archives"))
 	}
 
 	s.summariseImportSource(state)
@@ -756,7 +756,7 @@ func (s *Server) limitUpload(limit int64, next http.HandlerFunc) http.HandlerFun
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.ContentLength > limit {
 			s.setFlash(w, "error", "That file is larger than %s, the most that can be uploaded. "+
-				"Copy it to a destination and import it from Backups instead.", config.HumanBytes(limit))
+				"Copy it to a destination and import it from Archives instead.", config.HumanBytes(limit))
 			http.Redirect(w, r, "/imports/new", http.StatusSeeOther)
 			return
 		}

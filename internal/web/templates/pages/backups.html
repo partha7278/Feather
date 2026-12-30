@@ -48,7 +48,7 @@
   </form>
   {{end}}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Archive files">
-    <table class="align-top backups-table stack">
+    <table class="align-top backups-table stack{{if .Data.Importable}} has-picks{{end}}">
       <thead>
         <tr>
           <th scope="col" class="wide">File</th><th scope="col">Config</th><th scope="col">Written</th><th scope="col">Data range</th>
@@ -88,7 +88,7 @@
           </td>
           <td class="nowrap" data-label="Config">
             {{.ConfigName}}
-            <div class="dim small">{{.Database}}.{{.Collection}}</div>
+            <div class="dim small namespace" title="{{.Database}}.{{.Collection}}">{{.Database}}.{{.Collection}}</div>
           </td>
           <td class="nowrap" data-label="Written">
             {{datetime .CreatedAt}}

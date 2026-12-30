@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"mime"
 	"net/http"
 	"path/filepath"
@@ -142,9 +143,36 @@ func (s *Server) handleBackups(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// runsPageSize is how many runs one page shows.
+const runsPageSize = 50
+
+// runStatuses are the states the runs page can be filtered to, in the order
+// its dropdown lists them.
+var runStatuses = []store.RunStatus{
+	store.RunRunning, store.RunSuccess, store.RunPartial, store.RunFailed, store.RunDryRun, store.RunSkipped,
+}
+
 func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
-	configName := r.URL.Query().Get("config")
-	runs, err := s.app.Store.RecentRuns(r.Context(), configName, 100)
+	query := store.RunQuery{ConfigName: r.URL.Query().Get("config"), Limit: runsPageSize}
+	for _, status := range runStatuses {
+		if string(status) == r.URL.Query().Get("status") {
+			query.Status = status
+		}
+	}
+	page := 1
+	if parsed, err := strconv.Atoi(r.URL.Query().Get("page")); err == nil && parsed > 0 && parsed < math.MaxInt32 {
+		page = parsed
+	}
+	query.Offset = (page - 1) * runsPageSize
+
+	runs, total, err := s.app.Store.Runs(r.Context(), query)
+	pages := int((total + runsPageSize - 1) / runsPageSize)
+	if err == nil && pages > 0 && page > pages {
+		// A bookmarked page that no longer exists shows the last one that does.
+		page = pages
+		query.Offset = (page - 1) * runsPageSize
+		runs, total, err = s.app.Store.Runs(r.Context(), query)
+	}
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -155,13 +183,27 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Runs outlive their config, so the filter may name one that is gone.
+	knownJob := false
+	for _, job := range jobs {
+		knownJob = knownJob || job.Config.Name == query.ConfigName
+	}
+
 	s.render(w, r, "runs", pageData{
 		Title: "Runs",
 		Nav:   "runs",
 		Data: map[string]any{
 			"Runs":       runs,
 			"Jobs":       jobs,
-			"ConfigName": configName,
+			"ConfigName": query.ConfigName,
+			"KnownJob":   knownJob,
+			"Status":     string(query.Status),
+			"Statuses":   runStatuses,
+			"Total":      total,
+			"Page":       page,
+			"Pages":      pages,
+			"HasPrev":    page > 1,
+			"HasNext":    page < pages,
 		},
 	})
 }

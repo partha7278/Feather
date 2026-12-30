@@ -38,7 +38,7 @@
           </td>
           <td class="small acct-used" data-label="Used by">
             {{$used := index $.Data.UsedBy .Alias}}
-            {{if $used}}{{range $i, $name := $used}}{{if $i}}, {{end}}{{$name}}{{end}}{{else}}<span class="dim acct-unused">Not used</span>{{end}}
+            {{if $used}}{{range $i, $name := $used}}{{if $i}}, {{end}}<span class="nowrap">{{$name}}</span>{{end}}{{else}}<span class="dim acct-unused">Not used</span>{{end}}
           </td>
           <td class="actions">
             <form method="post" action="/postgres/{{.ID}}/test">

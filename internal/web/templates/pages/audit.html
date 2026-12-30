@@ -19,11 +19,11 @@
     </div>
     <div class="field inline">
       <label for="actor">Who</label>
-      <input type="text" id="actor" name="actor" value="{{.Data.Filter.Actor}}" placeholder="Email address">
+      <input type="text" id="actor" name="actor" value="{{.Data.Filter.Actor}}" placeholder="Full email address">
     </div>
     <div class="field inline">
       <label for="target">What</label>
-      <input type="text" id="target" name="target" value="{{.Data.Filter.Target}}" placeholder="Config or account name">
+      <input type="text" id="target" name="target" value="{{.Data.Filter.Target}}" placeholder="Exact name or ID">
     </div>
     <div class="toolbar-buttons">
       <button class="btn" type="submit">Filter</button>
@@ -55,7 +55,7 @@
           <td class="target" data-label="Target">
             {{if .Target}}
               <span class="mono">{{.Target}}</span>
-              {{if .TargetKind}}<div class="dim small">{{.TargetKind}}</div>{{end}}
+              {{if .TargetKind}}<div class="dim small">{{auditKind .TargetKind}}</div>{{end}}
             {{else}}<span class="dim">—</span>{{end}}
           </td>
           <td class="who" data-label="Who">
@@ -87,7 +87,7 @@
   <div class="empty">
     <span class="empty-icon">{{template "icon-search"}}</span>
     <h3>No changes match these filters</h3>
-    <p>Try a broader action, or part of an email address or name.</p>
+    <p>Email addresses and names must match exactly. Try another action, or clear the filters.</p>
     <a class="btn" href="/audit">Clear filters</a>
   </div>
   {{else}}

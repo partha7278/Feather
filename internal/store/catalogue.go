@@ -318,6 +318,56 @@ func (s *Store) RecentRuns(ctx context.Context, configName string, limit int) ([
 	return out, rows.Err()
 }
 
+// RunQuery narrows the run listing.
+type RunQuery struct {
+	ConfigName string
+	Status     RunStatus
+	Limit      int
+	Offset     int
+}
+
+// Runs returns one page of matching runs, newest first, with the total count.
+func (s *Store) Runs(ctx context.Context, q RunQuery) ([]RunSummary, int64, error) {
+	if q.Limit <= 0 {
+		q.Limit = 50
+	}
+	where := []string{"1=1"}
+	args := []any{}
+	if q.ConfigName != "" {
+		where = append(where, "config_name = ?")
+		args = append(args, q.ConfigName)
+	}
+	if q.Status != "" {
+		where = append(where, "status = ?")
+		args = append(args, string(q.Status))
+	}
+	clause := " WHERE " + joinAnd(where)
+
+	var total int64
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM feather_runs`+clause, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	// rowid breaks ties, for the reason given in RecentRuns.
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+runColumns+` FROM feather_runs`+clause+` ORDER BY started_at DESC, rowid DESC LIMIT ? OFFSET ?`,
+		append(args, q.Limit, q.Offset)...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []RunSummary
+	for rows.Next() {
+		summary, err := scanRunSummary(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, summary)
+	}
+	return out, total, rows.Err()
+}
+
 // Run fetches one run by ID.
 func (s *Store) Run(ctx context.Context, id uuid.UUID) (RunSummary, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT `+runColumns+` FROM feather_runs WHERE id = ?`, id.String())

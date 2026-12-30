@@ -141,6 +141,11 @@ func (s *Server) handleGDriveCallback(w http.ResponseWriter, r *http.Request) {
 // handleGDriveDisconnect forgets the stored refresh token, which parks the
 // destination until it is connected again.
 func (s *Server) handleGDriveDisconnect(w http.ResponseWriter, r *http.Request) {
+	// The audit log carries the name beside the id.
+	name := ""
+	if record, err := s.app.Store.DestinationByID(r.Context(), r.PathValue("id")); err == nil {
+		name = record.Alias
+	}
 	if err := s.app.Store.ClearDriveAuthorisation(r.Context(), r.PathValue("id")); err != nil {
 		s.setFlash(w, "error", "%s", err.Error())
 		http.Redirect(w, r, "/destinations", http.StatusSeeOther)
@@ -150,7 +155,7 @@ func (s *Server) handleGDriveDisconnect(w http.ResponseWriter, r *http.Request) 
 		s.log.Warn("disconnected, but could not reload configuration", "error", err)
 	}
 
-	s.audit(r, store.AuditDriveDisconnected, "destination", r.PathValue("id"), "")
+	s.audit(r, store.AuditDriveDisconnected, "destination", r.PathValue("id"), name)
 	s.setFlash(w, "ok", "Disconnected from Google Drive. Archives already written stay where they are.")
 	s.redirectBack(w, r, "/destinations")
 }

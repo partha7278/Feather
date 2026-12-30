@@ -10,7 +10,7 @@
 .configs-page .cfg-name > a { min-width: 0; overflow-wrap: anywhere; }
 .configs-page .cfg-name > .badge { margin: 0; }
 .configs-page .cfg-source .badge { margin-left: 4px; }
-.configs-page .cfg-source { margin-top: 2px; overflow-wrap: anywhere; }
+.configs-page .cfg-source { margin-top: 2px; overflow-wrap: break-word; }
 .configs-page .cfg-dests > div + div { margin-top: 2px; }
 /* A deleting config with one destination: a quiet warning line, not a second pill
    next to the "deletes" badge. */
@@ -86,7 +86,7 @@
 .config-form-page .cfg-one-copy-notice { margin: 12px 0 0; }
 .config-form-page .cfg-deletion-options { align-items: start; row-gap: 16px; }
 .config-form-page .cfg-deletion-options .field { margin-bottom: 0; }
-.config-form-page .cfg-deletion-options .field.inline { padding-top: 24px; }
+.config-form-page .cfg-deletion-options .field.inline { grid-column: 1 / -1; }
 
 /* --- narrow screens ------------------------------------------------------ */
 
@@ -97,7 +97,9 @@
   .configs-page .table-wrap table.stack td.nowrap { white-space: normal; }
   .config-form-page .page-actions { justify-content: flex-start; }
   .config-form-page .cfg-saved-hint { text-align: left; }
-  .config-form-page .cfg-deletion-options .field.inline { padding-top: 0; }
 }
 
-
+/* Tablet widths: the schedule wraps rather than pushing the last run off. */
+@media (min-width: 861px) and (max-width: 1240px) {
+  .configs-page .configs-table td[data-label="Schedule"] { white-space: normal; }
+}

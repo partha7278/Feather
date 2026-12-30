@@ -41,7 +41,7 @@
           Up to {{bytes .Data.MaxUpload}}. If this form is shown again with an error, choose the file again.
         </p>
       </div>
-      <p class="hint">To import an archive Feather wrote, start from its row in <a href="/backups">Backups</a> instead — nothing needs downloading, and its checksum is verified against the catalogue.</p>
+      <p class="hint">To import an archive Feather wrote, start from its row in <a href="/backups">Archives</a> instead — nothing needs downloading, and its checksum is verified against the catalogue.</p>
     {{else}}
       <dl class="run-meta import-source">
         <div><dt>{{if ne $f.SourceKind "archive"}}Archives{{else}}Archive{{end}}</dt><dd class="break">{{$f.SourceLabel}}</dd></div>
