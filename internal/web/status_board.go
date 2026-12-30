@@ -34,9 +34,21 @@ type boardRow struct {
 // Attention reports whether somebody has to do something about this config.
 func (r boardRow) Attention() bool { return r.Tone == "bad" || r.Tone == "warn" }
 
+// Upcoming is the config that runs next, or nil when nothing is scheduled.
+func (b *statusBoard) Upcoming() *boardRow {
+	var soonest *boardRow
+	for i := range b.Rows {
+		row := &b.Rows[i]
+		if !row.Next.IsZero() && (soonest == nil || row.Next.Before(soonest.Next)) {
+			soonest = row
+		}
+	}
+	return soonest
+}
+
 type boardCell struct {
 	store.ConfigDay
-	Tone string // "" for a day without a run
+	Tone string // "" for a day without a run, "before" for one before the config
 	Edge string // "start" or "end" where a centred tooltip would leave the card
 }
 
@@ -53,7 +65,7 @@ func newStatusBoard(jobs []store.JobRecord, latest map[string]store.RunSummary, 
 	board := &statusBoard{Rows: make([]boardRow, 0, len(jobs)), Days: activityDays}
 	for _, job := range jobs {
 		name := job.Config.Name
-		row := boardRow{JobRecord: job, Next: next[name], Cells: boardCells(history[name])}
+		row := boardRow{JobRecord: job, Next: next[name], Cells: boardCells(history[name], job.CreatedAt)}
 		if run, ok := latest[name]; ok {
 			row.Last = &run
 		}
@@ -99,10 +111,15 @@ func newStatusBoard(jobs []store.JobRecord, latest map[string]store.RunSummary, 
 	return board
 }
 
-// boardCells colours one config's days by their worst run.
-func boardCells(days []store.ConfigDay) []boardCell {
+// boardCells colours one config's days by their worst run. A day that was over
+// before the config was created is marked as such: no run was missed on it. A
+// config that was imported can have runs older than itself, so its history
+// starts at whichever came first.
+func boardCells(days []store.ConfigDay, created time.Time) []boardCell {
 	cells := make([]boardCell, len(days))
+	started := false
 	for i, day := range days {
+		started = started || day.Runs > 0
 		cell := boardCell{ConfigDay: day}
 		switch {
 		case day.Failed > 0:
@@ -111,6 +128,8 @@ func boardCells(days []store.ConfigDay) []boardCell {
 			cell.Tone = "warn"
 		case day.Runs > 0:
 			cell.Tone = "good"
+		case !started && !day.Day.AddDate(0, 0, 1).After(created):
+			cell.Tone = "before"
 		}
 		switch {
 		case i < 6:

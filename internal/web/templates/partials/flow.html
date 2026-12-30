@@ -1,0 +1,58 @@
+{{/* What Feather does, drawn: a source, the copies made of it, and what then
+     happens to the original. Config cards, run pages and the overview share
+     these pieces; the styles are under "flow" in app.css. */}}
+
+{{/* The kind of thing something is, as a tile. Pass "mongodb", "postgres",
+     "s3", "oci" or "gdrive". The word is always beside it, so it is hidden from
+     screen readers. */}}
+{{define "mark"}}<span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+{{- if eq . "mongodb"}}<path d="M12 2.5c3.2 3.4 5 6.7 5 10.2 0 3.3-2 5.6-5 6.8-3-1.2-5-3.5-5-6.8 0-3.5 1.8-6.8 5-10.200z"/><path d="M12 9v12.5"/>
+{{- else if eq . "postgres"}}<ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.500v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13"/><path d="M4.5 10c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3M4.5 14.300c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>
+{{- else if eq . "oci"}}<rect x="2.5" y="6.5" width="19" height="11" rx="5.5"/>
+{{- else if eq . "gdrive"}}<path d="M8.8 3.500h6.400l6.3 11-3.2 5.500H5.700l-3.2-5.500z"/><path d="M8.8 3.5 15 14.500h6.500M15.2 3.5 5.7 20M2.5 14.500H9"/>
+{{- else}}<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="m4 5.5 2 13.300c.3 1.5 2.9 2.7 6 2.700s5.7-1.2 6-2.700l2-13.3"/>{{end}}</svg></span>{{end}}
+
+{{/* A config's last thirty days, one mark a day. Pass a list of boardCell. */}}
+{{define "history"}}<div class="board-cells" aria-hidden="true">
+{{range .}}<span class="board-cell{{with .Tone}} {{.}}{{end}}{{with .Edge}} {{.}}{{end}}"><span class="tip"><strong>{{if .Failed}}{{.Failed}} failed{{else if .Partial}}{{.Partial}} partial{{else if .Runs}}{{number .DocsArchived}} archived{{else if eq .Tone "before"}}Not created yet{{else}}No run{{end}}</strong><span>{{.Day.Format "Mon 2 Jan"}}{{if .Runs}} · {{.Runs}} {{if eq .Runs 1}}run{{else}}runs{{end}}{{end}}</span></span></span>{{end}}
+</div>{{end}}
+
+{{/* A run, as what it did to the data. Pass a *runFlow. */}}
+{{define "run-flow"}}
+<div class="flow-box">
+<ol class="run-flow">
+  <li class="flow-step">
+    <span class="flow-label">Matched</span>
+    <strong class="flow-value{{if eq .DocsMatched 0}} zero{{end}}">{{number .DocsMatched}}</strong>
+    <span class="flow-sub">{{if .Source}}documents in <span class="flow-source">{{.Source}}</span>{{else}}documents by the filter{{end}}{{if ne .DocsScanned .DocsMatched}} · {{number .DocsScanned}} read{{end}}</span>
+  </li>
+  <li class="flow-arrow" aria-hidden="true"></li>
+  <li class="flow-step">
+    <span class="flow-label">{{if .Dry}}Would archive{{else}}Archived{{end}}</span>
+    <strong class="flow-value{{if eq .DocsArchived 0}} zero{{end}}">{{number .DocsArchived}}</strong>
+    <span class="flow-sub">{{if .Batches}}{{.Batches}} {{plural .Batches "file" "files"}}, {{bytes .BytesStored}}{{if gt .BytesRaw .BytesStored}} <span title="Before compression">from {{bytes .BytesRaw}}</span>{{end}}{{else}}no files written{{end}}</span>
+  </li>
+  <li class="flow-arrow" aria-hidden="true"></li>
+  <li class="flow-step flow-copies">
+    <span class="flow-label">{{if .AllVerified}}Verified copies{{else}}Copies{{end}}</span>
+    {{if .Copies}}
+    <ul>
+      {{range .Copies}}
+      <li><span class="status {{.Tone}}">{{.Alias}}</span> <span class="flow-count">{{if .Failed}}{{.Failed}} of {{.Total}} failed{{else}}{{.Verified}} of {{.Total}}{{end}}</span></li>
+      {{end}}
+    </ul>
+    {{if gt .Files .Counted}}<span class="flow-sub">counted over the first {{.Counted}} files</span>{{end}}
+    {{else}}
+    <strong class="flow-value zero">0</strong>
+    <span class="flow-sub">{{if .Dry}}a dry run uploads nothing{{else if .FinishedAt}}nothing was uploaded{{else}}none uploaded yet{{end}}</span>
+    {{end}}
+  </li>
+  <li class="flow-arrow" aria-hidden="true"></li>
+  <li class="flow-step{{if .DocsDeleted}} deletes{{end}}">
+    <span class="flow-label">Deleted from source</span>
+    <strong class="flow-value{{if eq .DocsDeleted 0}} zero{{end}}">{{number .DocsDeleted}}</strong>
+    <span class="flow-sub">{{if .Dry}}a dry run deletes nothing{{else if and .DocsDeleted .Kept}}{{number .Kept}} archived but kept{{else if .DocsDeleted}}after every copy was verified{{else if not .FinishedAt}}nothing so far{{else}}the source is untouched{{end}}</span>
+  </li>
+</ol>
+</div>
+{{end}}

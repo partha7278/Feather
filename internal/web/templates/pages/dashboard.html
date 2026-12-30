@@ -64,35 +64,124 @@
 {{if not $fresh}}
 {{$board := .Data.Board}}
 {{if .Data.Recent}}
-<div class="grid stats overview-stats">
-  <div class="stat" title="Enabled configs whose last run finished cleanly or is running now">
-    <div class="stat-head"><span class="label">Healthy configs</span><span class="stat-icon {{if $board.Attention}}bad{{else if $board.Healthy}}good{{end}}">{{template "icon-shield"}}</span></div>
-    <div class="stat-line">
-      <span class="value">{{$board.Healthy}}<small> of {{$board.Enabled}}</small></span>
-      {{if $board.Attention}}<span class="stat-delta bad">{{template "icon-alert"}}{{$board.Attention}} need{{if eq $board.Attention 1}}s{{end}} attention</span>{{end}}
+<div class="overview-top">
+  {{/* The page's first answer: is anything broken, and what. */}}
+  <section class="health" aria-labelledby="health-title">
+    <img class="health-art" src="{{asset "/static/feather-art.svg"}}" alt="">
+    <h2 id="health-title">Retention health</h2>
+    {{if $board.Attention}}
+    <p class="health-count"><strong>{{$board.Attention}}</strong> of {{$board.Enabled}} {{if eq $board.Enabled 1}}config needs{{else}}configs need{{end}} attention</p>
+    {{else if not $board.Enabled}}
+    <p class="health-count words"><strong>Nothing active</strong> Every config is paused.</p>
+    {{else if eq $board.Healthy $board.Enabled}}
+    <p class="health-count words"><strong>All healthy</strong> {{$board.Enabled}} {{if eq $board.Enabled 1}}config{{else}}configs{{end}}, nothing needs your attention</p>
+    {{else}}
+    <p class="health-count words"><strong>Nothing failing</strong> {{$board.Healthy}} of {{$board.Enabled}} {{if eq $board.Enabled 1}}config{{else}}configs{{end}} healthy so far</p>
+    {{end}}
+    <div class="health-bar" aria-hidden="true">
+      {{range $board.Rows}}{{if .Config.IsEnabled}}<span class="{{.Tone}}" title="{{.Config.Name}}: {{.State}}"></span>{{end}}{{end}}
     </div>
-  </div>
-  <div class="stat" title="{{number $t.DocsArchived}} documents in {{number $t.Artifacts}} {{if eq $t.Artifacts 1}}file{{else}}files{{end}}">
-    <div class="stat-head"><span class="label">Archived documents</span><span class="stat-icon archived">{{template "icon-archive"}}</span></div>
-    <div class="stat-line">
-      <span class="value{{if eq $t.DocsArchived 0}} zero{{end}}">{{compact $t.DocsArchived}}</span>
-      {{with .Data.Activity}}{{if .Docs}}<span class="stat-delta">+{{compact .Docs}} in {{len .Bars}}d</span>{{end}}{{end}}
+    {{if $board.Attention}}
+    <ul class="health-list">
+      {{range $i, $row := $board.Rows}}{{if and (lt $i 3) .Attention}}
+      <li>
+        <a href="{{if .Broken}}/configs/{{.ID}}{{else if .Last}}/runs/{{.Last.RunID}}{{else}}/configs/{{.ID}}{{end}}">
+          <span class="health-mark {{.Tone}}" aria-hidden="true"></span>
+          <span class="health-name">{{.Config.Name}}</span>
+          <span class="health-state">{{if gt .Streak 1}}{{.State}} {{.Streak}} times in a row{{else if .Last}}{{.State}} {{since .Last.StartedAt}}{{else}}{{.State}}{{end}}</span>
+          {{template "icon-chevron"}}
+        </a>
+      </li>
+      {{end}}{{end}}
+      {{if gt $board.Attention 3}}<li class="health-more">and {{sub $board.Attention 3}} more below</li>{{end}}
+    </ul>
+    {{end}}
+    {{with $board.Upcoming}}
+    <a class="health-next" href="/configs/{{.ID}}">
+      {{template "icon-clock"}}
+      <span class="health-name">{{.Config.Name}}</span>
+      <span class="health-state">Next run <time datetime="{{.Next.UTC.Format "2006-01-02T15:04:05Z"}}" title="{{datetime .Next}}, server time">{{since .Next}}</time></span>
+      {{template "icon-chevron"}}
+    </a>
+    {{end}}
+  </section>
+
+  <section class="card activity" aria-labelledby="activity-title">
+    {{if .Data.Flow}}
+    {{with .Data.Flow}}
+    <div class="card-head">
+      <div>
+        <h2 id="activity-title">Latest run</h2>
+        <p class="hint"><a href="/runs/{{.RunID}}">{{.ConfigName}}</a> · {{since .StartedAt}}</p>
+      </div>
+      {{if eq (print .Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>{{end}}
     </div>
-  </div>
-  <div class="stat" title="{{number $t.DocsDeleted}} documents, each removed only after every copy was stored and verified">
-    <div class="stat-head"><span class="label">Deleted from source</span><span class="stat-icon deleted">{{template "icon-trash"}}</span></div>
-    <div class="stat-line">
-      <span class="value{{if eq $t.DocsDeleted 0}} zero{{end}}">{{compact $t.DocsDeleted}}</span>
-      {{with .Data.Activity}}{{if .Deleted}}<span class="stat-delta">+{{compact .Deleted}} in {{len .Bars}}d</span>{{end}}{{end}}
+    {{template "run-flow" .}}
+    {{end}}
+    <p class="activity-total">In total <strong>{{number $t.DocsArchived}}</strong> documents archived and <strong>{{number $t.DocsDeleted}}</strong> deleted. A daily chart appears here after a few days of runs.</p>
+    {{else}}
+    <h2 id="activity-title" class="visually-hidden">Archive activity</h2>
+    <dl class="figures">
+      <div title="{{number $t.DocsArchived}} documents in {{number $t.Artifacts}} {{if eq $t.Artifacts 1}}file{{else}}files{{end}}">
+        <dt>Archived documents</dt>
+        <dd>{{compact $t.DocsArchived}}</dd>
+        {{with .Data.Activity}}{{if .Docs}}<dd class="figure-delta">+{{compact .Docs}} in {{len .Bars}} days</dd>{{end}}{{end}}
+      </div>
+      <div title="{{number $t.DocsDeleted}} documents, each removed only after every copy was stored and verified">
+        <dt>Deleted from source</dt>
+        <dd>{{compact $t.DocsDeleted}}</dd>
+        {{with .Data.Activity}}{{if .Deleted}}<dd class="figure-delta">+{{compact .Deleted}} in {{len .Bars}} days</dd>{{end}}{{end}}
+      </div>
+      <div title="Compressed size of one copy of every archive">
+        <dt>Archive size</dt>
+        <dd>{{bytes $t.BytesStored}}</dd>
+        {{with .Data.Activity}}{{if .Bytes}}<dd class="figure-delta">+{{bytes .Bytes}} in {{len .Bars}} days</dd>{{end}}{{end}}
+      </div>
+    </dl>
+    {{end}}
+    {{with .Data.Activity}}
+    {{if not $.Data.Flow}}
+    {{/* Drawn for the eye and hidden from screen readers, which get the same
+         numbers from the table below it. Each bar is everything archived that
+         day, with the part since deleted from the source filled in darker. */}}
+    <div class="activity-chart" aria-hidden="true">
+      <div class="activity-axis"><span>{{.Top}}</span><span>{{.Middle}}</span><span>0</span></div>
+      <div class="activity-plot">
+        {{$today := .Today}}
+        {{range .Bars}}
+        <div class="activity-day{{with .Edge}} {{.}}{{end}}{{if .Day.Equal $today}} today{{end}}">
+          <span class="activity-track"><span class="activity-bar archived" style="height:{{printf "%.2f" .Height}}%"></span><span class="activity-bar deleted" style="height:{{printf "%.2f" .Deleted}}%"></span></span>
+          {{if .Tick}}<span class="activity-tick">{{.Day.Format "2 Jan"}}</span>{{end}}
+          <span class="tip">
+            <strong>{{number .DocsArchived}} archived</strong>
+            {{if .DocsDeleted}}<span>{{number .DocsDeleted}} deleted from source</span>{{end}}
+            <span>{{.Day.Format "Mon 2 Jan"}}{{if .Day.Equal $today}}, so far{{end}} · {{bytes .BytesStored}}</span>
+          </span>
+        </div>
+        {{end}}
+      </div>
     </div>
-  </div>
-  <div class="stat" title="Compressed size of one copy of every archive">
-    <div class="stat-head"><span class="label">Archive size</span><span class="stat-icon archived">{{template "icon-database"}}</span></div>
-    <div class="stat-line">
-      <span class="value{{if eq $t.BytesStored 0}} zero{{end}}">{{bytes $t.BytesStored}}</span>
-      {{with .Data.Activity}}{{if .Bytes}}<span class="stat-delta">+{{bytes .Bytes}} in {{len .Bars}}d</span>{{end}}{{end}}
+    <ul class="legend" aria-hidden="true">
+      <li><span class="swatch deleted"></span>Archived, then deleted from source</li>
+      <li><span class="swatch archived"></span>Archived, still in source</li>
+    </ul>
+    {{end}}
+    {{/* The class goes on a wrapper: a table ignores its height and overflow, and
+         would lengthen the page and drag the sidebar along. */}}
+    <div class="visually-hidden">
+      <table>
+        <caption>Archive activity by day</caption>
+        <thead><tr><th scope="col">Day</th><th scope="col">Archived</th><th scope="col">Deleted</th><th scope="col">Stored</th><th scope="col">Runs</th><th scope="col">Failed or partial</th></tr></thead>
+        <tbody>
+        {{range .Bars}}<tr><th scope="row">{{.Day.Format "2 Jan 2006"}}</th><td>{{number .DocsArchived}}</td><td>{{number .DocsDeleted}}</td><td>{{bytes .BytesStored}}</td><td>{{.Runs}}</td><td>{{.FailedRuns}}</td></tr>
+        {{end}}
+        </tbody>
+      </table>
     </div>
-  </div>
+    {{else}}
+    {{if not .Data.Flow}}<p class="activity-none">Nothing has run in the last {{$board.Days}} days.</p>{{end}}
+    {{end}}
+  </section>
 </div>
 {{end}}
 
@@ -105,7 +194,7 @@
       <li><span class="swatch bad"></span>Failed</li>
       <li><span class="swatch none"></span>No run</li>
     </ul>
-    <a class="btn small" href="/configs">View all<span class="visually-hidden"> retention configs</span></a>
+    <a class="more-link" href="/configs">All configs {{template "icon-chevron"}}</a>
   </div>
   {{if $board.Rows}}
   <div class="board-row board-labels" aria-hidden="true">
@@ -115,17 +204,15 @@
     {{range $board.Rows}}
     <li class="board-row">
       <div class="board-name">
-        <a href="/configs/{{.ID}}">{{.Config.Name}}</a>{{if .Config.Retention.DeleteAfterArchive}} <span class="board-deletes" title="Deletes from the source once every copy is stored and verified">{{template "icon-trash"}}<span>Deletes</span></span>{{end}}
-        {{if .Error}}<div class="board-error{{if eq .Tone "warn"}} warn{{end}}" title="{{.Error}}">{{truncate 400 .Error}}</div>{{else}}<div class="small dim">{{.Config.Source.Database}}.{{.Config.Source.Collection}}</div>{{end}}
+        <a href="/configs/{{.ID}}">{{.Config.Name}}</a>{{if .Config.Retention.DeleteAfterArchive}} <span class="board-deletes" title="Deletes from the source once every copy is stored and verified">{{template "icon-trash"}}<span class="visually-hidden">Deletes from the source</span></span>{{end}}
+        <div class="board-sub" {{if .Error}}title="{{.Error}}"{{end}}>{{if .Error}}{{truncate 400 .Error}}{{else}}{{.Config.Source.Database}}.{{.Config.Source.Collection}}{{end}}</div>
       </div>
-      <div class="board-state"><span class="status {{.Tone}}">{{.State}}</span>{{if gt .Streak 1}}<div class="small tone-{{.Tone}}">{{.Streak}} consecutive</div>{{end}}</div>
+      <div class="board-state"><span class="status {{.Tone}}">{{.State}}{{if gt .Streak 1}} ×{{.Streak}}<span class="visually-hidden"> in a row</span>{{end}}</span></div>
       <div class="board-days">
         <span class="visually-hidden">Last {{$board.Days}} days: {{.Runs}} {{if eq .Runs 1}}run{{else}}runs{{end}}, {{.Failed}} failed or partial</span>
         {{if .Cells}}
-        <div class="board-cells" aria-hidden="true">
-          {{range .Cells}}<span class="board-cell{{with .Tone}} {{.}}{{end}}{{with .Edge}} {{.}}{{end}}"><span class="tip"><strong>{{if .Failed}}{{.Failed}} failed{{else if .Partial}}{{.Partial}} partial{{else if .Runs}}{{number .DocsArchived}} archived{{else}}No run{{end}}</strong><span>{{.Day.Format "Mon 2 Jan"}}{{if .Runs}} · {{.Runs}} {{if eq .Runs 1}}run{{else}}runs{{end}}{{end}}</span></span></span>{{end}}
-        </div>
-        {{else}}<div class="board-cells blank" aria-hidden="true"></div>{{end}}
+        {{template "history" .Cells}}
+        {{else}}<span class="board-blank" aria-hidden="true">No runs in this period</span>{{end}}
       </div>
       <div class="board-time" data-label="Last run">{{with .Last}}<time datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z"}}" title="{{datetime .StartedAt}}">{{since .StartedAt}}</time>{{else}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">never</span>{{end}}</div>
       <div class="board-time" data-label="Next run">{{if .Next.IsZero}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">not scheduled</span>{{else}}<time datetime="{{.Next.UTC.Format "2006-01-02T15:04:05Z"}}" title="{{datetime .Next}}, server time">{{since .Next}}</time>{{end}}</div>
@@ -138,79 +225,12 @@
   {{end}}
 </section>
 
-{{if or .Data.Activity .Data.Storage}}
-<div class="overview-cols charts">
-{{with .Data.Activity}}
-<section class="card activity" aria-labelledby="activity-title">
-  <div class="card-head">
-    <h2 id="activity-title" title="Documents per day, excluding dry runs">Archive activity</h2>
-    <ul class="legend" aria-hidden="true">
-      <li><span class="swatch archived"></span>Archived</li>
-      <li><span class="swatch deleted"></span>Deleted from source</li>
-    </ul>
-  </div>
-  {{/* Drawn for the eye and hidden from screen readers, which get the same
-       numbers from the table below it. */}}
-  <div class="activity-chart" aria-hidden="true">
-    <div class="activity-axis"><span>{{.Top}}</span><span>{{.Middle}}</span><span>0</span></div>
-    <div class="activity-plot">
-      {{$today := .Today}}
-      {{range .Bars}}
-      <div class="activity-day{{with .Edge}} {{.}}{{end}}{{if .Day.Equal $today}} today{{end}}">
-        <span class="activity-track"><span class="activity-bar archived" style="height:{{printf "%.2f" .Height}}%"></span><span class="activity-bar deleted" style="height:{{printf "%.2f" .Deleted}}%"></span></span>
-        {{if .Tick}}<span class="activity-tick">{{.Day.Format "2 Jan"}}</span>{{end}}
-        <span class="tip">
-          <strong>{{number .DocsArchived}} archived</strong>
-          {{if .DocsDeleted}}<span>{{number .DocsDeleted}} deleted from source</span>{{end}}
-          <span>{{.Day.Format "Mon 2 Jan"}}{{if .Day.Equal $today}}, so far{{end}} · {{bytes .BytesStored}}</span>
-        </span>
-      </div>
-      {{end}}
-    </div>
-  </div>
-  {{/* The class goes on a wrapper: a table ignores its height and overflow, and
-       would lengthen the page and drag the sidebar along. */}}
-  <div class="visually-hidden">
-    <table>
-      <caption>Archive activity by day</caption>
-      <thead><tr><th scope="col">Day</th><th scope="col">Archived</th><th scope="col">Deleted</th><th scope="col">Stored</th><th scope="col">Runs</th><th scope="col">Failed or partial</th></tr></thead>
-      <tbody>
-      {{range .Bars}}<tr><th scope="row">{{.Day.Format "2 Jan 2006"}}</th><td>{{number .DocsArchived}}</td><td>{{number .DocsDeleted}}</td><td>{{bytes .BytesStored}}</td><td>{{.Runs}}</td><td>{{.FailedRuns}}</td></tr>
-      {{end}}
-      </tbody>
-    </table>
-  </div>
-</section>
-{{end}}
-{{with .Data.Storage}}
-<section class="card storage" aria-labelledby="storage-title">
-  <div class="card-head">
-    <h2 id="storage-title" title="Compressed size of every stored copy">Storage usage <span class="head-value">{{bytes .Bytes}}</span></h2>
-    <a class="btn small" href="/destinations">View all<span class="visually-hidden"> destinations</span></a>
-  </div>
-  <ul class="storage-list">
-    {{range .Rows}}
-    <li>
-      <div class="storage-line">
-        <span class="storage-name" title="{{.Alias}} · {{.Bucket}}">{{.Alias}}</span>
-        {{if .Failed}}<span class="badge bad">{{.Failed}} failed</span>{{end}}
-        <span class="storage-size">{{bytes .Bytes}}</span><span class="storage-share">{{.Share}}</span>
-      </div>
-      <div class="small dim">{{.Bucket}}{{with .LastWrite}} · {{since .}}{{end}}</div>
-      <span class="share-bar" aria-hidden="true"><span style="width:{{printf "%.2f" .Percent}}%"></span></span>
-    </li>
-    {{end}}
-  </ul>
-</section>
-{{end}}
-</div>
-{{end}}
-
 {{if .Data.Recent}}
+<div class="overview-cols">
 <section class="card flush" aria-labelledby="recent-title">
   <div class="card-head">
     <div><h2 id="recent-title">Recent runs</h2></div>
-    <a class="btn small" href="/runs">View all<span class="visually-hidden"> runs</span></a>
+    <a class="more-link" href="/runs">All runs {{template "icon-chevron"}}</a>
   </div>
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="recent-title">
     <table class="runs-table stack">
@@ -218,18 +238,41 @@
       <tbody>
       {{range .Data.Recent}}
         <tr>
-          <td class="first"><a class="row-link" href="/runs/{{.RunID}}">{{.ConfigName}}<span class="visually-hidden">, run started {{datetime .StartedAt}}</span></a>{{if and .DryRun (ne (print .Status) "dry_run")}} <span class="badge muted">Dry run</span>{{end}}{{if .Error}}<div class="row-error{{if eq (statusTone .Status) "warn"}} warn{{end}}" title="{{.Error}}">{{truncate 400 .Error}}</div>{{end}}</td>
-          <td data-label="Status">{{if eq (print .Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>{{end}}{{if not .FinishedAt}}{{with phaseLabel .Phase}}<div class="small dim run-phase">{{.}}</div>{{end}}{{end}}</td>
+          <td class="first"><a class="row-link" href="/runs/{{.RunID}}"{{with .Error}} title="{{.}}"{{end}}>{{.ConfigName}}<span class="visually-hidden">, run started {{datetime .StartedAt}}</span></a>{{if and .DryRun (ne (print .Status) "dry_run")}} <span class="badge muted">Dry run</span>{{end}}</td>
+          <td data-label="Status">{{if eq (print .Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>{{end}}</td>
           <td class="nowrap dim" data-label="Started"><time datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z"}}" title="{{datetime .StartedAt}}">{{since .StartedAt}}</time></td>
           <td class="num" data-label="Archived">{{if eq .DocsArchived 0}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">0</span>{{else}}{{number .DocsArchived}}{{end}}</td>
           <td class="num" data-label="Deleted">{{if eq .DocsDeleted 0}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">0</span>{{else}}{{number .DocsDeleted}}{{end}}</td>
-          <td class="num" data-label="Stored">{{if .DryRun}}<span class="small dim" title="Dry run: {{bytes .BytesStored}} compressed, nothing uploaded">not uploaded</span>{{else if eq .BytesStored 0}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">0 B</span>{{else}}{{bytes .BytesStored}}{{end}}</td>
+          <td class="num" data-label="Stored">{{if .DryRun}}<span class="nil" title="Dry run: {{bytes .BytesStored}} compressed, nothing uploaded" aria-hidden="true">—</span><span class="visually-hidden">not uploaded</span>{{else if eq .BytesStored 0}}<span class="nil" aria-hidden="true">—</span><span class="visually-hidden">0 B</span>{{else}}{{bytes .BytesStored}}{{end}}</td>
         </tr>
       {{end}}
       </tbody>
     </table>
   </div>
 </section>
+{{with .Data.Storage}}
+<section class="card storage" aria-labelledby="storage-title">
+  <div class="card-head">
+    <h2 id="storage-title">Storage</h2>
+    <a class="more-link" href="/destinations">Destinations {{template "icon-chevron"}}</a>
+  </div>
+  <p class="storage-total" title="Compressed size of every stored copy"><strong>{{bytes .Bytes}}</strong> across {{len .Rows}} {{if eq (len .Rows) 1}}destination{{else}}destinations{{end}}</p>
+  <ul class="storage-list">
+    {{range .Rows}}
+    <li>
+      {{template "mark" .Provider}}
+      <div class="storage-line">
+        <span class="storage-name" title="{{.Alias}} · {{.Bucket}}">{{.Alias}}</span>
+        <span class="storage-size">{{bytes .Bytes}}</span><span class="storage-share">{{.Share}}</span>
+      </div>
+      <span class="share-bar" aria-hidden="true"><span style="width:{{printf "%.2f" .Percent}}%"></span></span>
+      <div class="storage-meta"><span>{{.Bucket}}</span>{{if .Failed}} <span class="tone-bad">{{.Failed}} failed {{if eq .Failed 1}}copy{{else}}copies{{end}}</span>{{else}}{{with .LastWrite}} <span>written {{since .}}</span>{{end}}{{end}}</div>
+    </li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
+</div>
 {{else}}
 {{/* Set up, never run: the one thing left is a safe first run. */}}
 <section class="card first-run" aria-labelledby="first-run-title">

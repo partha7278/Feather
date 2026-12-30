@@ -36,4 +36,5 @@ testdata/
 
 # Docs and deployment assets. Nothing in the build needs them.
 *.md
+docs/
 deploy/

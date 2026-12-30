@@ -32,6 +32,25 @@ func (s *Server) handleConfigList(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	activity, err := s.app.Store.ConfigActivity(r.Context(), time.Now(), activityDays)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	stored, err := s.app.Store.ListDestinations(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+
+	history := make(map[string][]boardCell, len(jobs))
+	for _, job := range jobs {
+		history[job.Config.Name] = boardCells(activity[job.Config.Name], job.CreatedAt)
+	}
+	destinations := make(map[string]store.DestinationRecord, len(stored))
+	for _, destination := range stored {
+		destinations[destination.Alias] = destination
+	}
 
 	s.render(w, r, "config_list", pageData{
 		Title: "Retention configs",
@@ -41,6 +60,10 @@ func (s *Server) handleConfigList(w http.ResponseWriter, r *http.Request) {
 			"Latest":   latest,
 			"Running":  leases,
 			"NextRuns": s.app.Scheduler.NextRuns(),
+
+			"History":      history,
+			"HistoryDays":  activityDays,
+			"Destinations": destinations,
 		},
 	})
 }

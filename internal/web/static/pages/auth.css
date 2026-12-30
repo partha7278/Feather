@@ -2,21 +2,10 @@
 
 /* === Signed-out pages (login, setup, error) =============================== */
 
-/* The brand sits above the card as a small centred lock-up. */
-.centred .brand {
-  flex-direction: column;
-  gap: 12px;
-  padding: 0 0 24px;
-  text-align: center;
-}
-.centred .brand .logo { width: 40px; height: 40px; }
-.centred .brand .brand-text { display: flex; flex-direction: column; align-items: center; gap: 0; font-size: 16px; line-height: 24px; }
-.centred .brand .brand-text small { font-size: 12px; line-height: 16px; }
-
-.centred .card.auth-card { padding: 32px; margin-bottom: 0; }
 .auth-head { margin: 0 0 24px; }
 .centred .auth-head h2 { margin: 0 0 4px; }
-.auth-head p.hint { margin: 0; font-size: 13px; line-height: 20px; }
+.auth-head p.hint { margin: 0; font-size: 14px; line-height: 20px; }
+.auth-form input:not([type="hidden"]), .auth-form .btn.block { height: 42px; font-size: 14px; }
 .auth-step {
   display: block;
   margin: 0 0 8px;
@@ -33,14 +22,17 @@
 .centred .card .notice.auth-note { margin: 24px 0 0; background: var(--surface-2); border-color: var(--border-soft); }
 
 /* Flash (e.g. a wrong password) sits between the brand and the card. */
-.centred-inner > .flash { margin: 0 0 16px; }
+/* A block rather than a flex row, so ::first-letter can start the message with a
+   capital: it is the store's error text, which Go keeps in lower case. */
+.centred-inner > .flash { display: block; margin: 0 0 16px; padding-left: 40px; }
+.centred-inner > .flash::before { position: absolute; left: 14px; top: 10px; }
+.centred-inner > .flash::first-letter { text-transform: uppercase; }
 
-.centred-inner > p.auth-foot { text-wrap: balance; margin: 20px 8px 0; font-size: 12px; line-height: 20px; color: var(--text-faint); }
+.centred-inner > p.auth-foot { margin: 24px 0 0; font-size: 12px; line-height: 20px; color: var(--text-faint); }
 .auth-foot code { font-size: 12px; color: var(--text-dim); white-space: nowrap; }
 
 @media (max-width: 480px) {
-  .centred { align-items: flex-start; padding: 32px 16px; }
-  .centred .card.auth-card { padding: 24px 20px; }
+  .centred { align-items: flex-start; padding: 40px 24px; }
 }
 
 /* === Error page =========================================================== */
@@ -48,8 +40,7 @@
 .error-card { text-align: left; }
 /* The error card is wider than the sign-in card (560 vs 400). */
 .centred-inner:has(> .error-card) { max-width: 560px; }
-.centred .error-card, .main .error-card { max-width: 560px; margin: 48px auto 0; padding: 32px; }
-.centred .error-card { margin-top: 0; }
+.main .error-card { max-width: 560px; margin: 48px auto 0; padding: 32px; }
 .error-mark {
   display: inline-flex;
   align-items: center;
@@ -63,12 +54,12 @@
   color: var(--bad);
 }
 .error-mark svg { width: 20px; height: 20px; }
-.error-card h2, .centred .error-card h2 { margin: 0 0 8px; font-size: 20px; line-height: 28px; letter-spacing: -0.01em; }
+.error-card h2 { margin: 0 0 8px; font-size: 20px; line-height: 28px; letter-spacing: -0.01em; }
 .error-message { margin: 0 0 24px; font-size: 14px; line-height: 1.6; color: var(--text-dim); }
 .error-card pre.error-detail { margin: -8px 0 24px; font-size: 12px; white-space: pre-wrap; overflow-wrap: break-word; }
 
 @media (max-width: 480px) {
-  .centred .error-card, .main .error-card { padding: 24px 20px; margin-top: 16px; }
+  .main .error-card { padding: 24px 20px; margin-top: 16px; }
   .error-card .button-row .btn { flex: 1 1 auto; justify-content: center; }
 }
 

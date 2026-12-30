@@ -34,10 +34,7 @@
 /* --- runs list ------------------------------------------------------------ */
 
 .runs-table td.first { min-width: 11rem; }
-.runs-table td.first a { font-weight: 500; }
-.runs-table td.num.deleted { color: var(--warn); }
-.runs-table .row-error { max-width: 36ch; }
-.runs-table tr.has-error > td { vertical-align: top; }
+.runs-table .row-error { max-width: 36ch; color: var(--text-dim); }
 
 /* --- run detail ----------------------------------------------------------- */
 
@@ -63,12 +60,16 @@
 .progress-panel p.hint { margin: 0; }
 .progress-panel p.hint strong { color: var(--text); font-weight: 600; }
 
-.run-stats { margin-bottom: 16px; }
+.run-flow-card { padding: 20px 24px 22px; }
+.run-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+.run-more > .card { min-width: 0; margin: 0; }
+.run-files .card-head .hint { flex: none; font-size: 13px; color: var(--text-faint); }
 
-.files-table td.file-cell { min-width: 260px; }
-.files-table td.file-cell .dim, .files-table td.file-cell .sha { margin-top: 2px; }
-.files-table td.copies-cell { min-width: 320px; width: 45%; }
-.files-table .copies { gap: 12px; }
+.files-table .file-name { display: block; font-size: 12px; font-weight: 500; }
+.files-table details.copies-details { margin-top: 2px; }
+.files-table .copies-details .copies { max-width: 620px; }
+.files-table details.copies-details > summary { color: var(--text-dim); font-weight: 500; }
+.files-table details.copies-details[open] > summary { margin-bottom: 8px; }
 
 /* Dry runs: numbers that would be, not numbers that were. */
 .runs-table td.not-uploaded { font-size: 12px; color: var(--text-faint); }
@@ -90,9 +91,9 @@
 }
 .next-steps-label { font-size: 12px; font-weight: 600; color: var(--text-dim); }
 
-/* Restore / verify: one command per line, label left, copyable code right. */
+/* Restore / verify: one command per line, label above, copyable code below. */
 .restore-panel .restore-commands { display: grid; gap: 12px; margin: 0; }
-.restore-commands > div { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 4px 16px; align-items: center; }
+.restore-commands > div { display: grid; gap: 4px; }
 .restore-commands dt { font-size: 13px; color: var(--text-dim); }
 .restore-commands dd { margin: 0; min-width: 0; }
 .restore-commands code.copy-block { margin: 0; font-family: var(--mono); font-size: 12.5px; cursor: text; }
@@ -102,7 +103,8 @@
 .backups-table td.first { min-width: 300px; }
 /* A long namespace is cut with an ellipsis (the whole of it is in its title),
    so it cannot push the table wider than its card or break inside a word. */
-.backups-table .namespace { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.backups-table .namespace { max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.backups-table .file-name { font-size: 12px; font-weight: 500; }
 /* Names and their details share one left edge, tickable or not. */
 .backups-table.has-picks td.first > .file-name { display: block; }
 .backups-table.has-picks td.first > .file-name, .backups-table.has-picks .file-meta { margin-left: 26px; }
@@ -118,7 +120,7 @@
 .file-pick .file-name { min-width: 0; }
 .file-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-top: 2px; }
 .file-meta details.copies-details { margin-top: 0; }
-.file-meta details.copies-details > summary { color: var(--brand); }
+.file-meta details.copies-details > summary { color: var(--text-dim); font-weight: 500; }
 .file-meta details.copies-details > summary:hover { color: var(--brand-hover); }
 .file-meta details.copies-details[open] { flex-basis: 100%; }
 .file-meta details.copies-details[open] > summary { margin-bottom: 8px; }
@@ -167,30 +169,32 @@
 .audit-table .ip { word-break: break-all; }
 .audit-table td.detail { min-width: 12rem; }
 
-/* Destructive rows: a warn rule down the left edge, so they stand out while
-   scanning without turning the whole table orange. */
-.audit-table tr.is-destructive > td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
-.audit-table tr.is-destructive > td { background-color: color-mix(in srgb, var(--warn-soft) 70%, var(--surface)); }
-.audit-table tbody tr.is-destructive:hover > td { background-color: var(--warn-soft); }
+/* Destructive rows: a warn rule down the left edge beside the badge, so they
+   stand out while scanning without turning the whole table orange. */
+.audit-table tr.is-destructive > td:first-child { box-shadow: inset 3px 0 0 var(--run-warn); }
 
 /* --- narrow screens -------------------------------------------------------- */
 
 @media (max-width: 860px) {
+  /* On a run's row the status sits across from the name, without a label. */
+  .table-wrap table.stack.runs-table:not(.imports-table) td.first { padding-right: 112px; }
+  .table-wrap table.stack.runs-table:not(.imports-table) td[data-label="Status"] { position: absolute; top: 14px; right: 16px; text-align: right; }
+  .runs-table:not(.imports-table) td[data-label="Status"]::before { display: none; }
+  .table-wrap table.stack.runs-list tr:not(.group-row) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .table-wrap table.stack.runs-list td.run-scanned, .runs-list .run-phase { display: none; }
+
+  /* The day heading is a plain bar between the stacked runs. */
+  table.stack tr.group-row { display: block; padding: 0; }
+  table.stack tr.group-row > th { display: block; border: 0; padding: 8px 16px; }
+  .backups-table .namespace { max-width: 100%; }
+
   .runs-table .row-error { max-width: none; }
 
   .run-meta { gap: 4px 16px; }
   .run-meta > div:last-child { flex-basis: 100%; }
-  .restore-commands > div { grid-template-columns: minmax(0, 1fr); }
-
-  .grid.stats.strip.run-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .grid.stats.strip.run-stats .stat:last-child { grid-column: 1 / -1; }
-
-  .files-table td.file-cell { min-width: 220px; }
-  .files-table td.copies-cell { min-width: 280px; }
 
   /* The file tables use the shared stacked rows (table.stack in app.css). */
   table.stack .file-name { white-space: normal; }
-  .table-wrap table.stack.files-table td.seq, .table-wrap table.stack.files-table td.seq:first-child { display: none; }
   .backups-table td[data-label="Data range"] div { display: inline; }
   table.stack.files-table tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
@@ -205,35 +209,41 @@
      below it; a destructive row keeps its warn edge on the whole block. */
   table.stack.audit-table td.what { order: -1; grid-column: 1 / -1; }
   table.stack.audit-table td.what .badge { display: inline-flex; margin: 0 0 0 6px; vertical-align: 0; }
-  table.stack.audit-table tr.is-destructive { box-shadow: inset 3px 0 0 var(--warn); background: color-mix(in srgb, var(--warn-soft) 70%, var(--surface)); }
+  table.stack.audit-table tr.is-destructive { box-shadow: inset 3px 0 0 var(--run-warn); }
   .table-wrap table.stack.audit-table tr.is-destructive > td:first-child { box-shadow: none; }
 }
 
 /* Stages of an in-flight run's current batch. */
-.run-steps { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.run-step { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-dim); min-width: 0; }
-.run-step-mark { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 999px; border: 1.5px solid var(--border); display: grid; place-items: center; }
-.run-step-mark svg { width: 12px; height: 12px; }
-.run-step-text { display: flex; flex-direction: column; min-width: 0; }
-.run-step-label { font-weight: 500; }
-.run-step-detail { font-size: 12px; }
-.run-step.done { color: var(--text); }
-.run-step.done .run-step-mark { background: var(--good-soft); border-color: var(--good-line); color: var(--good); }
-.run-step.active { color: var(--text); background: var(--busy-soft); border-color: var(--busy-line); }
-.run-step.active .run-step-mark { border-color: var(--busy); border-top-color: transparent; animation: run-step-spin 0.9s linear infinite; }
+.run-steps { list-style: none; margin: 20px 0 8px; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+/* One line through the marks: filled as far as the run has got. */
+.run-step { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-right: 16px; color: var(--text-faint); }
+.run-step:not(:last-child)::before { content: ""; position: absolute; top: 11px; left: 30px; right: 6px; height: 2px; border-radius: 2px; background: var(--surface-3); }
+.run-step.done:not(:last-child)::before { background: var(--brand); }
+.run-step-mark { flex: none; width: 24px; height: 24px; border-radius: 999px; border: 2px solid var(--border-strong); display: grid; place-items: center; }
+.run-step-mark svg { width: 14px; height: 14px; }
+.run-step-text { display: flex; flex-direction: column; min-width: 0; font-size: 13px; line-height: 20px; }
+.run-step-label { font-weight: 600; }
+.run-step-detail { font-size: 12px; line-height: 16px; color: var(--text-dim); }
+.run-step.done, .run-step.active { color: var(--text); }
+.run-step.done .run-step-mark { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
+.run-step.active .run-step-mark { border-color: var(--brand); border-top-color: var(--brand-soft); animation: run-step-spin 0.9s linear infinite; }
 @keyframes run-step-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .run-step.active .run-step-mark { animation: none; border-top-color: var(--busy); background: var(--busy); }
+  .run-step.active .run-step-mark { animation: none; border-top-color: var(--brand); background: var(--brand-soft); }
 }
 .run-phase { margin-top: 2px; }
+@media (max-width: 860px) {
+  .run-steps { grid-auto-flow: row; gap: 12px; }
+  .run-step { flex-direction: row; padding: 0; }
+  .run-step:not(:last-child)::before { top: 28px; bottom: -8px; left: 11px; right: auto; width: 2px; height: auto; }
+}
 
 /* Laptop and tablet widths. Last, so it wins over the base rules above. */
 @media (min-width: 861px) and (max-width: 1360px) {
   .backups-table td.first { min-width: 230px; }
-  .backups-table .namespace { max-width: 8rem; }
+  .backups-table .namespace { max-width: 9rem; }
   .backups-table td, .backups-table th { padding-right: 10px; }
-  .files-table td.file-cell { min-width: 200px; }
-  .files-table td.copies-cell { min-width: 260px; }
+  .backups-table .raw-size, .files-table .raw-size { display: none; }
   /* All of these are on the run's or import's own page. */
   .runs-list .run-trigger, .runs-list .run-scanned,
   .imports-table .imp-duration, .imports-table .imp-present, .imports-table .imp-replaced { display: none; }

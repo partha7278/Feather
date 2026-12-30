@@ -43,10 +43,38 @@ func TestStatusBoardPutsProblemsFirst(t *testing.T) {
 }
 
 func TestBoardCellsTakeTheWorstRunOfTheDay(t *testing.T) {
-	cells := boardCells([]store.ConfigDay{{}, {Runs: 2}, {Runs: 2, Partial: 1}, {Runs: 3, Partial: 1, Failed: 1}})
+	cells := boardCells([]store.ConfigDay{{}, {Runs: 2}, {Runs: 2, Partial: 1}, {Runs: 3, Partial: 1, Failed: 1}}, time.Time{})
 	for i, want := range []string{"", "good", "warn", "bad"} {
 		if cells[i].Tone != want {
 			t.Errorf("day %d is %q, want %q", i, cells[i].Tone, want)
+		}
+	}
+}
+
+// Days before a config existed are not days it missed. An imported config can
+// have runs from before it was created here; after the first of them, a day
+// without a run is just that.
+func TestBoardCellsMarkTheDaysBeforeAConfigExisted(t *testing.T) {
+	first := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	days := func(runs ...int64) []store.ConfigDay {
+		out := make([]store.ConfigDay, len(runs))
+		for i, n := range runs {
+			out[i] = store.ConfigDay{Day: first.AddDate(0, 0, i), Runs: n}
+		}
+		return out
+	}
+	created := first.AddDate(0, 0, 2).Add(9 * time.Hour)
+	for name, tc := range map[string]struct {
+		days []store.ConfigDay
+		want []string
+	}{
+		"created on the third day": {days(0, 0, 0, 1), []string{"before", "before", "", "good"}},
+		"imported with a history":  {days(0, 1, 0, 0), []string{"before", "good", "", ""}},
+	} {
+		for i, cell := range boardCells(tc.days, created) {
+			if cell.Tone != tc.want[i] {
+				t.Errorf("%s: day %d is %q, want %q", name, i, cell.Tone, tc.want[i])
+			}
 		}
 	}
 }

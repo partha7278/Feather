@@ -94,77 +94,52 @@
 </div>
 {{end}}
 
-<div class="grid stats strip run-stats">
-  <div class="stat"><div class="label">Matched</div><div class="value{{if eq $run.DocsMatched 0}} zero{{end}}">{{number $run.DocsMatched}}</div><div class="sub">selected by the filter</div></div>
-  <div class="stat"><div class="label">Scanned</div><div class="value{{if eq $run.DocsScanned 0}} zero{{end}}">{{number $run.DocsScanned}}</div><div class="sub">documents read</div></div>
-  {{if $dry}}
-  <div class="stat"><div class="label">Would archive</div><div class="value{{if eq $run.DocsArchived 0}} zero{{end}}">{{number $run.DocsArchived}}</div><div class="sub">in {{$run.Batches}} {{plural $run.Batches "file" "files"}}</div></div>
-  <div class="stat"><div class="label">Would delete</div><div class="value zero">—</div><div class="sub">the archived documents, if the config deletes</div></div>
-  <div class="stat"><div class="label">Compressed size</div><div class="value{{if eq $run.BytesStored 0}} zero{{end}}">{{bytes $run.BytesStored}}</div><div class="sub">not uploaded</div></div>
-  {{else}}
-  <div class="stat"><div class="label">Archived</div><div class="value{{if eq $run.DocsArchived 0}} zero{{end}}">{{number $run.DocsArchived}}</div><div class="sub">in {{$run.Batches}} {{plural $run.Batches "file" "files"}}</div></div>
-  <div class="stat{{if gt $run.DocsDeleted 0}} warn{{end}}"><div class="label">Deleted</div><div class="value{{if eq $run.DocsDeleted 0}} zero{{end}}">{{number $run.DocsDeleted}}</div><div class="sub">removed from the source</div></div>
-  <div class="stat"><div class="label">Stored</div><div class="value{{if eq $run.BytesStored 0}} zero{{end}}">{{bytes $run.BytesStored}}</div><div class="sub">compressed, per copy</div></div>
-  {{end}}
-</div>
-
-<details class="card disclosure" open>
-  <summary><h2>Filter as resolved</h2></summary>
-  <p class="hint">Time tokens are resolved once, when the run starts. This is the exact selection the run was allowed to touch.</p>
-  <pre class="code">{{prettyJSON .Data.Filter}}</pre>
-</details>
-
-{{if and .Data.Artifacts $run.FinishedAt (not $dry)}}
-<details class="card disclosure restore-panel">
-  <summary><h2>Restore or verify this run</h2></summary>
-  <p class="hint">Run these on the Feather host. Every restore checks each archive against its recorded SHA-256 before writing anything.</p>
-  <dl class="restore-commands">
-    <div><dt>Check every archive, write nothing</dt><dd><code class="copy-block">feather restore {{$run.RunID}} --dry-run</code></dd></div>
-    <div><dt>Restore beside the live data</dt><dd><code class="copy-block">feather restore {{$run.RunID}} --into {{with index $.Data.Artifacts 0}}{{.Database}}.{{.Collection}}{{end}}_restored</code></dd></div>
-    <div><dt>Put the documents back where they came from</dt><dd><code class="copy-block">feather restore {{$run.RunID}}</code></dd></div>
-    <div><dt>Re-check every stored copy</dt><dd><code class="copy-block">feather verify {{$run.RunID}}</code></dd></div>
-  </dl>
-</details>
+{{/* While it runs, the progress panel above says all of this. */}}
+{{if $run.FinishedAt}}
+<section class="card run-flow-card" aria-label="What this run did">
+{{template "run-flow" .Data.Flow}}
+</section>
 {{end}}
 
-<div class="card run-files">
-  <div class="card-head"><div><h2>Files</h2><p class="hint">Each archive file this run wrote, and every copy of it.</p></div></div>
+<section class="card flush run-files" aria-labelledby="files-title">
+  <div class="card-head"><h2 id="files-title">Files</h2>{{if .Data.Artifacts}}<span class="hint">{{if gt .Data.Files (len .Data.Artifacts)}}First {{len .Data.Artifacts}} of {{.Data.Files}} · <a href="/backups{{queryString "run" $run.RunID}}">see all</a>{{else}}{{.Data.Files}} {{if eq .Data.Files 1}}file{{else}}files{{end}}{{end}}</span>{{end}}</div>
   {{if .Data.Artifacts}}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Files from this run">
     <table class="align-top files-table stack">
       <thead>
-        <tr><th scope="col" class="num">#</th><th scope="col">File</th><th scope="col" class="num">Documents</th><th scope="col" class="num">Size</th><th scope="col">Source</th><th scope="col">Copies</th></tr>
+        <tr><th scope="col">File</th><th scope="col">Data range</th><th scope="col" class="num">Documents</th><th scope="col" class="num">Size</th><th scope="col">Copies</th><th scope="col">Source</th></tr>
       </thead>
       <tbody>
       {{range .Data.Artifacts}}
+        {{$failed := 0}}{{$verified := 0}}
+        {{range .Copies}}{{if eq (print .Status) "failed"}}{{$failed = add $failed 1}}{{else if eq (print .Status) "verified"}}{{$verified = add $verified 1}}{{end}}{{end}}
         <tr>
-          <td class="num dim seq">{{.BatchSeq}}</td>
-          <td class="file-cell span">
+          <td class="first file-cell">
             <span class="file-name">{{.FileName}}</span>
-            <div class="dim small nowrap">{{if .MinTS}}{{date .MinTS}} → {{date .MaxTS}}{{else}}No timestamp range{{end}}</div>
-            <div class="small sha" title="SHA-256 of the compressed file: {{.SHA256}}">sha256 {{truncate 16 .SHA256}}</div>
-          </td>
-          <td class="num" data-label="Documents">{{number .DocCount}}</td>
-          <td class="num" data-label="Size">{{bytes .BytesCompressed}}<div class="dim small">from {{bytes .BytesRaw}}</div></td>
-          <td class="nowrap" data-label="Source">
-            {{if .DeletedFromSource}}<span class="badge warn">Deleted</span><div class="dim small">{{number .DeletedCount}} docs</div>{{else}}<span class="badge muted">Kept</span>{{end}}
-          </td>
-          <td class="copies-cell span">
-            <div class="copies">
-            {{range .Copies}}
-              <div class="copy">
-                <span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>
-                <span>
-                  <span class="copy-alias">{{.Alias}}</span><span class="dim"> · {{bytes .SizeBytes}}{{if .VerifiedAt}} · verified {{datetime .VerifiedAt}}{{end}}</span>
-                  <span class="where">{{.LocationURL}}</span>
-                  {{if .Error}}<span class="copy-error">{{.Error}}</span>{{end}}
-                </span>
+            <details class="copies-details"{{if $failed}} open{{end}}>
+              <summary>Where it is stored</summary>
+              <div class="copies">
+              {{range .Copies}}
+                <div class="copy">
+                  <span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>
+                  <span>
+                    <span class="copy-alias">{{.Alias}}</span><span class="dim"> · {{bytes .SizeBytes}}{{if .VerifiedAt}} · verified {{datetime .VerifiedAt}}{{end}}</span>
+                    <span class="where">{{.LocationURL}}</span>
+                    {{if .Error}}<span class="copy-error">{{.Error}}</span>{{end}}
+                  </span>
+                </div>
+              {{else}}
+                <span class="dim small">No copies recorded</span>
+              {{end}}
+                <div class="sha dim">SHA-256 <span class="mono">{{.SHA256}}</span></div>
               </div>
-            {{else}}
-              <span class="dim small">No copies recorded</span>
-            {{end}}
-            </div>
+            </details>
           </td>
+          <td class="dim nowrap" data-label="Data range">{{if .MinTS}}{{date .MinTS}}<div>to {{date .MaxTS}}</div>{{else}}<span title="The config names no timestamp field">Not recorded</span>{{end}}</td>
+          <td class="num" data-label="Documents">{{number .DocCount}}</td>
+          <td class="num" data-label="Size">{{bytes .BytesCompressed}}<div class="dim small raw-size">from {{bytes .BytesRaw}}</div></td>
+          <td class="nowrap" data-label="Copies">{{if $failed}}<span class="status bad">{{$failed}} of {{len .Copies}} failed</span>{{else if .Copies}}<span class="status {{if eq $verified (len .Copies)}}good{{else}}busy{{end}}">{{$verified}} of {{len .Copies}} verified</span>{{else}}<span class="dim">None</span>{{end}}</td>
+          <td class="nowrap" data-label="Source">{{if .DeletedFromSource}}<span class="badge warn">Deleted</span>{{if ne .DeletedCount .DocCount}}<div class="dim small">{{number .DeletedCount}} docs</div>{{end}}{{else}}<span class="badge muted">Kept</span>{{end}}</td>
         </tr>
       {{end}}
       </tbody>
@@ -173,5 +148,25 @@
   {{else}}
   <p class="empty-line">{{if $dry}}A dry run writes no files; a real run would have written {{$run.Batches}}.{{else}}This run produced no files{{if eq (print $run.Status) "success"}} — nothing matched its filter{{end}}.{{end}}</p>
   {{end}}
+</section>
+
+<div class="run-more">
+<section class="card" aria-labelledby="filter-title">
+  <h2 id="filter-title">Filter as resolved</h2>
+  <p class="hint">Time tokens are resolved once, when the run starts. This is the exact selection the run was allowed to touch.</p>
+  <pre class="code">{{prettyJSON .Data.Filter}}</pre>
+</section>
+{{if and .Data.Artifacts $run.FinishedAt (not $dry)}}
+<section class="card restore-panel" aria-labelledby="restore-title">
+  <h2 id="restore-title">Restore or verify</h2>
+  <p class="hint">Run these on the Feather host. Every restore checks each archive against its recorded SHA-256 before writing anything.</p>
+  <dl class="restore-commands">
+    <div><dt>Check every archive, write nothing</dt><dd><code class="copy-block">feather restore {{$run.RunID}} --dry-run</code></dd></div>
+    <div><dt>Restore beside the live data</dt><dd><code class="copy-block">feather restore {{$run.RunID}} --into {{with index $.Data.Artifacts 0}}{{.Database}}.{{.Collection}}{{end}}_restored</code></dd></div>
+    <div><dt>Put the documents back where they came from</dt><dd><code class="copy-block">feather restore {{$run.RunID}}</code></dd></div>
+    <div><dt>Re-check every stored copy</dt><dd><code class="copy-block">feather verify {{$run.RunID}}</code></dd></div>
+  </dl>
+</section>
+{{end}}
 </div>
 {{end}}

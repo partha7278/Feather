@@ -48,10 +48,10 @@
   </form>
   {{end}}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Archive files">
-    <table class="align-top backups-table stack{{if .Data.Importable}} has-picks{{end}}">
+    <table class="backups-table stack{{if .Data.Importable}} has-picks{{end}}">
       <thead>
         <tr>
-          <th scope="col" class="wide">File</th><th scope="col">Config</th><th scope="col">Written</th><th scope="col">Data range</th>
+          <th scope="col" class="wide">File</th><th scope="col">Written</th><th scope="col">Data range</th>
           <th scope="col" class="num">Documents</th><th scope="col" class="num">Size</th><th scope="col">Source</th><th scope="col"><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
@@ -60,12 +60,12 @@
         <tr>
           <td class="wide first">
             {{if and .Copies (not .IsPostgres)}}
-            <label class="file-pick"><input type="checkbox" name="archive" value="{{.ID}}" form="bulk-import" autocomplete="off" aria-label="Select {{.FileName}} for import" data-bulk-item><span class="file-name">{{.FileName}}</span></label>
+            <label class="file-pick"><input type="checkbox" name="archive" value="{{.ID}}" form="bulk-import" autocomplete="off" aria-label="Select {{.FileName}} for import" data-bulk-item><span class="file-name" title="{{.FileName}}">{{.FileName}}</span></label>
             {{else}}
-            <span class="file-name">{{.FileName}}</span>
+            <span class="file-name" title="{{.FileName}}">{{.FileName}}</span>
             {{end}}
             <div class="file-meta">
-              <span class="dim small">{{.Codec}} · batch {{.BatchSeq}}</span>
+              <span class="dim small namespace" title="{{.Database}}.{{.Collection}}, batch {{.BatchSeq}}, {{.Codec}}">{{.ConfigName}} · {{.Database}}.{{.Collection}}{{if gt .BatchSeq 1}} · batch {{.BatchSeq}}{{end}}</span>
               <details class="copies-details">
                 <summary>{{len .Copies}} {{if eq (len .Copies) 1}}copy{{else}}copies{{end}}{{range .Copies}}{{if ne (statusTone .Status) "good"}} · <span class="tone-{{statusTone .Status}}">{{.Status}}</span>{{end}}{{end}}</summary>
                 <div class="copies">
@@ -86,21 +86,17 @@
               </details>
             </div>
           </td>
-          <td class="nowrap" data-label="Config">
-            {{.ConfigName}}
-            <div class="dim small namespace" title="{{.Database}}.{{.Collection}}">{{.Database}}.{{.Collection}}</div>
-          </td>
           <td class="nowrap" data-label="Written">
             {{datetime .CreatedAt}}
             <div class="dim small">{{since .CreatedAt}}</div>
           </td>
           <td class="nowrap dim" data-label="Data range">
-            {{if .MinTS}}{{date .MinTS}}{{if .MaxTS}} →<div>{{date .MaxTS}}</div>{{end}}{{else}}—{{end}}
+            {{if .MinTS}}{{date .MinTS}}{{if .MaxTS}}<div class="small">to {{date .MaxTS}}</div>{{end}}{{else}}—{{end}}
           </td>
           <td class="num" data-label="Documents">{{number .DocCount}}</td>
           <td class="num" data-label="Size">
             {{bytes .BytesCompressed}}
-            <div class="dim small">from {{bytes .BytesRaw}}</div>
+            <div class="dim small raw-size">from {{bytes .BytesRaw}}</div>
           </td>
           <td class="nowrap" data-label="Source">
             {{if .DeletedFromSource}}

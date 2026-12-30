@@ -2,38 +2,38 @@
    Shared components live in /static/app.css. This file is linked on every page,
    so every rule here is scoped to an acct-* class the four templates own. */
 
-/* --- lists ------------------------------------------------------------------ */
+/* --- lists ------------------------------------------------------------------
+   A card per connection. One fills the row, two halve it, three share it, and
+   the facts inside spread out or stack to suit. */
 
-/* Rows read top-down: the name, then its meta. Buttons sit on the first line. */
-.acct-table td.first > a + .badge { margin-left: 8px; }
-.acct-table td.first { min-width: 11rem; }
-.acct-table td.first .clamp { max-width: 30ch; }
-
-/* A connection string or endpoint is one line; the full value is in title. */
-.acct-where { min-width: 14rem; max-width: 22rem; }
-.acct-truncate {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.conn-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.conn { display: flex; flex-direction: column; margin: 0; padding-bottom: 0; }
+/* The facts are measured on their own: a menu inside a container can misplace. */
+.conn-body { container-type: inline-size; }
+.conn-head { display: flex; align-items: center; gap: 12px; }
+.conn-head .mark { width: 40px; height: 40px; border-radius: 12px; }
+.conn-head .mark svg { width: 24px; height: 24px; }
+.conn-title { flex: 1; min-width: 0; }
+.conn-title h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; }
+.conn-title h2 a { color: var(--text); text-decoration-color: transparent; overflow-wrap: anywhere; }
+.conn-title h2 a:hover { color: var(--brand); text-decoration-color: currentColor; }
+.conn-title p { margin: 0; font-size: 12px; line-height: 18px; color: var(--text-dim); }
+.conn-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 16px 0 20px; font-size: 13px; line-height: 20px; }
+.conn-facts > div { min-width: 0; }
+.conn-facts .wide { grid-column: 1 / -1; }
+.conn-facts dt { font-size: 12px; line-height: 16px; color: var(--text-faint); }
+.conn-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.conn-facts dd.mono { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-error { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; margin: 0 0 16px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--bad-soft); overflow: hidden; font-size: 12px; line-height: 18px; color: var(--bad); overflow-wrap: anywhere; }
+.conn-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: auto calc(var(--card-pad) * -1) 0; padding: 10px var(--card-pad); border-top: 1px solid var(--border-soft); font-size: 12px; line-height: 20px; }
+.conn-check { min-width: 0; }
+.conn-check .dim { margin-left: 6px; }
+.conn-foot form { margin: 0; }
+.conn-foot .btn { flex: none; }
+@container (min-width: 640px) {
+  .conn-facts { grid-template-columns: repeat(auto-fit, minmax(150px, auto)); justify-content: start; gap: 12px 48px; }
+  .conn-facts .wide { grid-column: auto; }
 }
-.acct-where .small { margin-top: 2px; }
-.acct-where .small .mono { font-size: 12px; }
-
-@media (min-width: 861px) and (max-width: 1360px) {
-  .acct-table td.first { min-width: 8rem; }
-  .acct-table .acct-where { min-width: 9rem; }
-  .acct-table .acct-check { min-width: 9rem; }
-  .acct-table .acct-check .status + .dim { white-space: normal; }
-  .acct-table .acct-check > .dim { max-width: 11rem; }
-  .acct-table .acct-where { max-width: 11rem; }
-}
-.acct-check { min-width: 12rem; }
-.acct-check .clamp { margin-top: 4px; max-width: 34ch; }
-.acct-check .status + .dim { white-space: nowrap; }
-.acct-check > .dim:not(.clamp) { margin-top: 4px; max-width: 30ch; }
-.acct-used { min-width: 6rem; max-width: 12rem; color: var(--text-dim); }
 
 /* --- forms ------------------------------------------------------------------ */
 
@@ -117,12 +117,4 @@
   .acct-form .acct-card { padding: 16px 16px 0; }
   .acct-card-foot { margin: 16px -16px 0; padding: 12px 16px; }
   .acct-card-foot > .small { flex-basis: 100%; }
-}
-
-/* At phone width the lists use the shared stacked rows (table.stack in
-   app.css). An empty holding or an unused row is not worth a line. */
-@media (max-width: 860px) {
-  .acct-table td.num:has(.zero), .acct-table td.acct-used:has(.acct-unused) { display: none; }
-  .acct-where, .acct-check, .acct-used { max-width: none; }
-  .acct-check .clamp, .acct-check > .dim:not(.clamp) { max-width: none; }
 }

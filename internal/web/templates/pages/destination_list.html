@@ -11,82 +11,72 @@
   {{end}}
 </div>
 
-<div class="card flush">
-  {{if .Data.Destinations}}
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Backup destinations">
-    <table class="align-top acct-table stack">
-      <thead>
-        <tr><th scope="col">Destination</th><th scope="col">Location</th><th scope="col" class="num">Holding</th><th scope="col">Last test</th><th scope="col">Used by</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
-      </thead>
-      <tbody>
-      {{range .Data.Destinations}}
-        {{$usage := index $.Data.Usage .Alias}}
-        {{$isDrive := eq (print .Provider) "gdrive"}}
-        <tr>
-          <td class="first">
-            <a href="/destinations/{{.ID}}">{{.Alias}}</a>{{if not .Enabled}}<span class="badge muted">Disabled</span>{{end}}
-            <div class="small dim">{{.Provider.Label}}{{if .StorageClass}} · {{.StorageClass}}{{end}}</div>
-            {{if .Note}}<div class="small dim clamp" title="{{.Note}}">{{.Note}}</div>{{end}}
-          </td>
-          <td class="acct-where span" data-label="Location">
-            <span class="mono acct-truncate" title="{{if $isDrive}}{{.DriveRoot}}{{else}}{{.Bucket}}{{end}}{{if .Prefix}}/{{.Prefix}}{{end}}">{{if $isDrive}}{{.DriveRoot}}{{else}}{{.Bucket}}{{end}}{{if .Prefix}}<span class="dim">/{{.Prefix}}</span>{{end}}</span>
-            <div class="small dim acct-truncate">
-            {{if $isDrive}}
-              {{if .DriveID}}Shared drive <span class="mono">{{.DriveID}}</span>{{else if .ServiceAccountJSON}}Service account{{else}}OAuth client{{end}}
-            {{else}}
-              <span title="{{.Region}}{{if .Endpoint}} · {{.Endpoint}}{{end}}">{{.Region}}{{if .Endpoint}} · <span class="mono">{{.Endpoint}}</span>{{end}}</span>
-            {{end}}
-            </div>
-          </td>
-          <td class="small num" data-label="Holding">
-            {{if $usage.Objects}}{{number $usage.Objects}} objects<div class="dim">{{bytes $usage.Bytes}}</div>{{else}}<span class="zero">—</span>{{end}}
-          </td>
-          <td class="small acct-check" data-label="Last test">
-            {{if not .Ready}}
-              <span class="status bad">Not connected</span>
-              <div class="dim">Sign in to Google Drive so configs can write here.</div>
-            {{else if .Check.Tested}}
-              <span class="status {{if .Check.OK}}good{{else}}bad{{end}}">{{if .Check.OK}}Reachable{{else}}Failed{{end}}</span> <span class="dim">· {{since .Check.At}}</span>
-              {{if .Check.Error}}<div class="dim clamp" title="{{.Check.Error}}">{{truncate 140 .Check.Error}}</div>{{end}}
-            {{else}}<span class="status muted">Not tested</span>{{end}}
-          </td>
-          <td class="small acct-used" data-label="Used by">
-            {{$used := index $.Data.UsedBy .Alias}}
-            {{if $used}}{{range $i, $name := $used}}{{if $i}}, {{end}}<span class="nowrap">{{$name}}</span>{{end}}{{else}}<span class="dim acct-unused">Not used</span>{{end}}
-          </td>
-          <td class="actions">
-            {{if .Ready}}
-            <form method="post" action="/destinations/{{.ID}}/test">
-              <input type="hidden" name="csrf" value="{{$.CSRF}}">
-              <button class="btn small" type="submit">Test</button>
-            </form>
-            {{else}}
-            <a class="btn small" href="/destinations/{{.ID}}">Connect</a>
-            {{end}}
-            <details class="row-menu">
-              <summary class="btn small ghost icon-only" aria-label="More actions for {{.Alias}}" title="More actions">{{template "icon-more"}}</summary>
-              <div class="menu" role="menu">
-                <a class="menu-item" href="/destinations/{{.ID}}" role="menuitem">{{template "icon-pencil"}}Edit</a>
-                <div class="menu-sep" role="separator"></div>
-                <form method="post" action="/destinations/{{.ID}}/delete" data-confirm="Remove the destination {{.Alias}}? Objects already written stay in the bucket.">
-                  <input type="hidden" name="csrf" value="{{$.CSRF}}">
-                  <button class="menu-item danger" type="submit" role="menuitem">{{template "icon-trash"}}Remove</button>
-                </form>
-              </div>
-            </details>
-          </td>
-        </tr>
+{{if .Data.Destinations}}
+<ul class="conn-list" aria-label="Backup destinations">
+  {{range .Data.Destinations}}
+  {{$used := index $.Data.UsedBy .Alias}}
+  {{$usage := index $.Data.Usage .Alias}}
+  {{$isDrive := eq (print .Provider) "gdrive"}}
+  <li class="card conn">
+    <div class="conn-head">
+      {{template "mark" (print .Provider)}}
+      <div class="conn-title">
+        <h2><a href="/destinations/{{.ID}}">{{.Alias}}</a>{{if not .Enabled}} <span class="badge muted">Disabled</span>{{end}}</h2>
+        <p class="clamp"{{with .Note}} title="{{.}}"{{end}}>{{.Provider.Label}}{{if .StorageClass}} · {{.StorageClass}}{{end}}{{with .Note}} · {{.}}{{end}}</p>
+      </div>
+      <details class="row-menu">
+        <summary class="btn small ghost icon-only" aria-label="More actions for {{.Alias}}" title="More actions">{{template "icon-more"}}</summary>
+        <div class="menu" role="menu">
+          <a class="menu-item" href="/destinations/{{.ID}}" role="menuitem">{{template "icon-pencil"}}Edit</a>
+          <div class="menu-sep" role="separator"></div>
+          <form method="post" action="/destinations/{{.ID}}/delete" data-confirm="Remove the destination {{.Alias}}? Objects already written stay in the bucket.">
+            <input type="hidden" name="csrf" value="{{$.CSRF}}">
+            <button class="menu-item danger" type="submit" role="menuitem">{{template "icon-trash"}}Remove</button>
+          </form>
+        </div>
+      </details>
+    </div>
+    <div class="conn-body">
+    <dl class="conn-facts">
+      <div class="wide"><dt>{{if $isDrive}}Folder{{else}}Bucket{{end}}</dt><dd class="mono" title="{{if $isDrive}}{{.DriveRoot}}{{else}}{{.Bucket}}{{end}}{{if .Prefix}}/{{.Prefix}}{{end}}">{{if $isDrive}}{{.DriveRoot}}{{else}}{{.Bucket}}{{end}}{{if .Prefix}}<span class="dim">/{{.Prefix}}</span>{{end}}</dd></div>
+      {{if $isDrive}}
+      <div><dt>Access</dt><dd>{{if .DriveID}}Shared drive{{else if .ServiceAccountJSON}}Service account{{else}}OAuth client{{end}}</dd></div>
+      {{else}}
+      <div><dt>Region</dt><dd>{{or .Region "—"}}</dd></div>
       {{end}}
-      </tbody>
-    </table>
-  </div>
-  {{else}}
+      <div><dt>Holding</dt><dd>{{if $usage.Objects}}{{bytes $usage.Bytes}} <span class="dim">in {{number $usage.Objects}} {{if eq $usage.Objects 1}}file{{else}}files{{end}}</span>{{else}}<span class="dim">Nothing yet</span>{{end}}</dd></div>
+      {{if and .Endpoint (not $isDrive)}}<div class="wide"><dt>Endpoint</dt><dd class="mono" title="{{.Endpoint}}">{{.Endpoint}}</dd></div>{{end}}
+      {{if .DriveID}}<div class="wide"><dt>Shared drive</dt><dd class="mono" title="{{.DriveID}}">{{.DriveID}}</dd></div>{{end}}
+      <div class="wide"><dt>Used by</dt><dd>{{if $used}}{{range $i, $name := $used}}{{if $i}}, {{end}}<span class="nowrap">{{$name}}</span>{{end}}{{else}}<span class="dim">No config yet</span>{{end}}</dd></div>
+    </dl>
+    </div>
+    {{if and .Ready .Check.Error}}<p class="conn-error" title="{{.Check.Error}}">{{truncate 240 .Check.Error}}</p>{{end}}
+    <div class="conn-foot">
+      <div class="conn-check">
+        {{if not .Ready}}
+        <span class="status bad">Not connected</span> <span class="dim">sign in to Google Drive so configs can write here</span>
+        {{else if .Check.Tested}}
+        <span class="status {{if .Check.OK}}good{{else}}bad{{end}}">{{if .Check.OK}}Reachable{{else}}Failed{{end}}</span> <span class="dim">tested {{since .Check.At}}</span>
+        {{else}}<span class="status muted">Not tested</span>{{end}}
+      </div>
+      {{if .Ready}}
+      <form method="post" action="/destinations/{{.ID}}/test">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <button class="btn small" type="submit">Test<span class="visually-hidden"> {{.Alias}}</span></button>
+      </form>
+      {{else}}<a class="btn small primary" href="/destinations/{{.ID}}">Connect<span class="visually-hidden"> {{.Alias}}</span></a>{{end}}
+    </div>
+  </li>
+  {{end}}
+</ul>
+{{else}}
+<div class="card flush">
   <div class="empty">
     <span class="empty-icon">{{template "icon-cloud"}}</span>
     <h3>No destinations yet</h3>
     <p>Add an S3 bucket, Oracle Object Storage, or a Google Drive folder. Feather never deletes data it has not stored somewhere first.</p>
     <a class="btn primary" href="/destinations/new">{{template "icon-plus"}} Add destination</a>
   </div>
-  {{end}}
 </div>
+{{end}}
 {{end}}

@@ -20,112 +20,69 @@
 .overview .runs-table .row-link:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-xs); }
 .overview .runs-table tbody tr:hover > td { cursor: pointer; }
 .overview .runs-table tbody tr:hover .row-link { color: var(--brand); text-decoration-color: currentColor; }
-
-/* Each colour has one job: blue is archived, plum is deleted from the source,
-   and green, amber and red are only ever how a run went. */
-.overview {
-  --mark: var(--chart-archived);
-  --mark-2: var(--chart-deleted);
-}
 .overview .page-head h1 { min-height: 36px; }
 
-/* Stat cards: a label, the number, and what the last month added to it. The
-   explanation is the card's title. */
-.overview-stats { gap: 16px; }
-.overview-stats .stat { padding: 16px 20px; }
-.stat-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.stat .stat-head .label { font-size: 13px; line-height: 20px; }
-.stat-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-faint); }
-.stat-icon.good { background: var(--good-soft); color: var(--good); }
-.stat-icon.bad { background: var(--bad-soft); color: var(--bad); }
-.stat-icon.archived { background: var(--brand-soft); color: var(--mark); }
-.stat-icon.deleted { background: var(--chart-deleted-soft); color: var(--mark-2); }
-.stat-icon svg { width: 16px; height: 16px; }
-.stat-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-top: 8px; }
-.overview-stats .stat .value { margin: 0; font-size: 28px; line-height: 36px; letter-spacing: -0.03em; }
-.stat .value small { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--text-faint); }
-.stat-delta { font-size: 12px; line-height: 20px; font-weight: 500; color: var(--text-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.stat-delta.bad { display: inline-flex; align-items: center; gap: 4px; color: var(--bad); }
-.stat-delta svg { width: 14px; height: 14px; }
+/* The way from a card to its full page. */
+.more-link { display: inline-flex; align-items: center; gap: 2px; flex: none; font-size: 13px; font-weight: 500; line-height: 20px; color: var(--text-dim); text-decoration: none; }
+.more-link svg { width: 14px; height: 14px; }
+.more-link:hover { color: var(--brand); }
 
-.overview-cols { display: grid; gap: 16px; margin-bottom: 16px; }
-.overview-cols.charts { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-.overview-cols > .card { margin: 0; }
-.overview-cols > .card:only-child { grid-column: 1 / -1; }
+/* --- top: health, then what has been archived ----------------------------- */
+.overview-top { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2.2fr); gap: 16px; margin-bottom: 16px; }
+.overview-top > .card { margin: 0; }
 
-.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 20px; color: var(--text-dim); }
-.legend li { display: flex; align-items: center; gap: 6px; }
-.swatch { flex: none; width: 10px; height: 10px; border-radius: 3px; }
-.swatch.archived { background: var(--mark); }
-.swatch.deleted { background: var(--mark-2); }
-.swatch.good { background: var(--run-good); }
-.swatch.warn { background: var(--run-warn); }
-.swatch.bad { background: var(--run-bad); }
-.swatch.none { background: var(--surface-3); }
-
-/* One tooltip for the page: the value, then what it belongs to. */
-.overview .tip {
-  position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 20;
-  display: none; padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--tip); box-shadow: var(--shadow-lg);
-  font-size: 12px; line-height: 18px; color: var(--tip-text);
-  white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums;
-}
-.overview .tip > * { display: block; }
-.overview .tip strong { font-size: 14px; line-height: 20px; color: #ffffff; }
-.overview .start > .tip { left: 0; transform: none; }
-.overview .end > .tip { left: auto; right: 0; transform: none; }
-.overview :hover > .tip { display: block; }
-
-/* --- status board ---------------------------------------------------------
-   One row per config: who, how it is, thirty days of runs, when. Problems are
-   sorted to the top by the server. */
-.overview .board .card-head { align-items: center; }
-.overview .board .card-head h2 { flex: 1; margin: 0; }
-.board-list { margin: 0; padding: 0; list-style: none; }
-.board-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) 104px minmax(240px, 1.3fr) 72px 72px 76px;
-  align-items: center;
-  gap: 0 20px;
+.health {
+  position: relative;
+  display: flex; flex-direction: column;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius);
+  background: radial-gradient(130% 100% at 100% 0%, var(--panel-2), var(--panel) 75%);
+  color: var(--panel-dim);
   font-size: 13px; line-height: 20px;
+  overflow: hidden;
 }
-.board-list .board-row { min-height: 56px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
-.board-list .board-row:last-child { padding-bottom: 0; }
-.board-labels { padding-bottom: 8px; font-size: 12px; line-height: 16px; color: var(--text-faint); }
-.board-span { display: flex; justify-content: space-between; }
-.board-labels > :nth-child(4), .board-labels > :nth-child(5), .board-time { text-align: right; }
-.board-name { min-width: 0; }
-.board-name > a { margin-right: 4px; font-weight: 500; color: var(--text); text-decoration-color: transparent; overflow-wrap: anywhere; }
-.board-name > a:hover { color: var(--brand); text-decoration-color: currentColor; }
-.board-deletes { display: inline-flex; align-items: center; gap: 3px; margin-right: 4px; font-size: 12px; color: var(--text-faint); white-space: nowrap; vertical-align: bottom; }
-.board-deletes svg { width: 12px; height: 12px; }
-.board-error { font-size: 12px; line-height: 18px; color: var(--bad); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board-error.warn { color: var(--warn); }
-.board-state .small { padding-left: 26px; line-height: 16px; white-space: nowrap; }
-.board-time { color: var(--text-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.board-action { text-align: right; }
-.board-cells { display: flex; height: 28px; }
-/* The pointer target is the whole column; the gap is inside it. */
-.board-cell { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; padding: 0 1.5px; }
-.board-cell::before { content: ""; flex: 1; height: 64%; border-radius: 3px; background: var(--surface-3); }
-.board-cell.good::before { background: var(--run-good); }
-.board-cell.warn::before { background: var(--run-warn); }
-.board-cell.bad::before { background: var(--run-bad); }
-/* Not by colour alone: the worse the day, the taller its mark. */
-.board-cell.warn::before { height: 82%; }
-.board-cell.bad::before { height: 100%; }
-.board-cell:hover::before { opacity: .75; }
-.board-cells.blank { border: 1px dashed var(--border-strong); border-radius: 4px; }
+.health > :not(.health-art) { position: relative; }
+.health-art { position: absolute; top: -24px; right: -28px; height: 250px; width: auto; opacity: .3; pointer-events: none; }
+.health h2 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; color: var(--panel-text); }
+.health-count { margin: 16px 0 0; font-size: 14px; line-height: 20px; }
+.health-count strong { display: block; font-size: 52px; line-height: 56px; font-weight: 650; letter-spacing: -0.04em; color: var(--panel-text); font-variant-numeric: tabular-nums; }
+.health-bar { display: flex; gap: 4px; margin: 16px 0 12px; }
+.health-bar span { flex: 1; height: 6px; border-radius: 99px; background: var(--panel-muted); }
+.health-bar .good { background: var(--panel-good); }
+.health-bar .warn { background: var(--panel-warn); }
+.health-bar .bad { background: var(--panel-bad); }
+.health-bar .busy { background: var(--panel-busy); }
+.health-list { margin: 0 -8px; padding: 0; list-style: none; }
+.health-list a { display: grid; grid-template-columns: 16px minmax(0, 1fr) 16px; align-items: center; gap: 0 10px; padding: 7px 8px; border-radius: var(--radius-sm); color: inherit; text-decoration: none; }
+.health-list a:hover { background: var(--panel-active); }
+.health-list a:focus-visible, .health-next:focus-visible { outline-color: var(--panel-accent); }
+.health-list svg { grid-area: 1 / 3 / 3 / 4; width: 16px; height: 16px; }
+.health-mark { grid-area: 1 / 1 / 3 / 2; width: 16px; height: 16px; background: var(--panel-bad); mask: var(--mark-bad) center / contain no-repeat; -webkit-mask: var(--mark-bad) center / contain no-repeat; }
+.health-mark.warn { background: var(--panel-warn); mask-image: var(--mark-warn); -webkit-mask-image: var(--mark-warn); }
+.health-name { grid-column: 2; font-weight: 600; color: var(--panel-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.health-state { grid-column: 2; font-size: 12px; line-height: 16px; }
+.health-more { padding: 4px 8px 0 34px; font-size: 12px; }
+/* Good news is words, not a number. */
+.health-count.words strong { margin-bottom: 4px; font-size: 32px; line-height: 40px; letter-spacing: -0.03em; }
+.health-next { display: grid; grid-template-columns: 16px minmax(0, 1fr) 16px; align-items: center; gap: 0 10px; margin: auto -8px -8px; padding: 8px; border-radius: var(--radius-sm); color: inherit; text-decoration: none; }
+.health-next:hover { background: var(--panel-active); }
+.health-next > svg { grid-area: 1 / 1 / 3 / 2; width: 16px; height: 16px; }
+.health-next > svg:last-child { grid-column: 3 / 4; }
 
-/* --- activity chart ------------------------------------------------------
-   Archived and deleted side by side on one scale. Each day is a full-height
-   column: the pointer target is the column, not the bar, so a quiet day can be
-   read too. Heights come from the server. */
+/* --- figures and the activity chart ---------------------------------------
+   One bar a day: its height is everything archived, and the dark part is what
+   has since been deleted from the source. Each day is a full-height column:
+   the pointer target is the column, not the bar, so a quiet day can be read
+   too. Heights come from the server. */
 .overview .activity { display: flex; flex-direction: column; }
-.overview .activity .card-head { margin-bottom: 20px; }
-.overview .activity-chart { display: flex; flex: 1; gap: 12px; min-height: 200px; padding-bottom: 24px; }
+.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 0 0 24px; }
+.figures > div + div { padding-left: 24px; border-left: 1px solid var(--border-soft); }
+.figures dt { font-size: 13px; line-height: 22px; color: var(--text-dim); }
+.figures dd { margin: 0; font-size: 28px; line-height: 36px; font-weight: 650; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.figures dd.figure-delta { font-size: 12px; line-height: 16px; font-weight: 400; letter-spacing: 0; color: var(--text-faint); }
+.overview .activity-chart { display: flex; flex: 1; gap: 12px; min-height: 180px; padding-bottom: 24px; }
 .overview .activity-axis {
   display: flex; flex-direction: column; justify-content: space-between;
   margin: -8px 0; min-width: 32px; text-align: right;
@@ -133,35 +90,95 @@
 }
 .overview .activity-plot {
   flex: 1; min-width: 0; display: flex;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-strong);
   background:
     linear-gradient(var(--border-soft), var(--border-soft)) top / 100% 1px no-repeat,
     linear-gradient(var(--border-soft), var(--border-soft)) center / 100% 1px no-repeat;
 }
-.overview .activity-day { position: relative; flex: 1 1 0; min-width: 0; display: flex; justify-content: center; border-radius: 4px 4px 0 0; }
-.overview .activity-track { display: flex; align-items: flex-end; justify-content: center; gap: 2px; width: calc(100% - 4px); height: 100%; }
-.overview .activity-bar { flex: 0 1 8px; min-width: 0; border-radius: 3px 3px 0 0; }
-.overview .activity-bar.archived { background: var(--mark); }
-.overview .activity-bar.deleted { background: var(--mark-2); }
+.overview .activity-day { position: relative; flex: 1 1 0; min-width: 0; display: flex; justify-content: center; }
+.overview .activity-track { position: relative; width: min(100% - 6px, 20px); height: 100%; }
+.overview .activity-bar { position: absolute; inset: auto 0 0; border-radius: 4px 4px 0 0; }
+.overview .activity-bar.archived { background: var(--chart-archived); }
+/* The hairline above the dark part is the card showing between the two. */
+.overview .activity-bar.deleted { border-radius: 0; background: var(--chart-deleted); box-shadow: 0 -2px 0 var(--surface); }
+.overview .activity-bar.deleted[style="height:0.00%"] { box-shadow: none; }
 /* Today is not over: outlined rather than filled. */
-.overview .today .activity-bar { border: 1px dashed var(--mark); border-bottom: 0; background: color-mix(in srgb, var(--mark) 15%, transparent); }
-.overview .today .activity-bar.deleted { border-color: var(--mark-2); background: color-mix(in srgb, var(--mark-2) 15%, transparent); }
+.overview .today .activity-bar.archived { border: 1px dashed var(--chart-archived); border-bottom: 0; background: color-mix(in srgb, var(--chart-archived) 18%, transparent); }
 .overview .activity-day:hover { background: var(--hover); }
-.overview .activity-tick { position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%); font-size: 12px; line-height: 12px; color: var(--text-faint); white-space: nowrap; }
+.overview .activity-tick { position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); font-size: 12px; line-height: 12px; color: var(--text-faint); white-space: nowrap; }
 .overview .activity-day:last-child .activity-tick { left: auto; right: 0; transform: none; }
+.overview .activity .legend { margin-top: 14px; padding-left: 44px; }
+/* Too few runs for a chart: the latest one, told in full. */
+.overview .activity .run-flow { margin: 12px 0 20px; }
+.activity .hint a { font-weight: 600; color: var(--text); }
+.activity-total { text-wrap: pretty; margin: auto 0 0; padding-top: 14px; border-top: 1px solid var(--border-soft); font-size: 13px; line-height: 20px; color: var(--text-dim); }
+.activity-total strong { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.activity-none { display: grid; flex: 1; place-items: center; min-height: 160px; margin: 0; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13px; color: var(--text-faint); }
 
-/* --- storage --------------------------------------------------------------- */
-.overview .storage .card-head { align-items: center; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 20px; color: var(--text-dim); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.swatch { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.swatch.archived { background: var(--chart-archived); }
+.swatch.deleted { background: var(--chart-deleted); }
+.swatch.good { background: var(--run-good); }
+.swatch.warn { background: var(--run-warn); }
+.swatch.bad { background: var(--run-bad); }
+.swatch.none { background: var(--border-strong); height: 4px; }
+
+/* --- status board ---------------------------------------------------------
+   One row per config: who, how it is, thirty days of runs, when. Problems are
+   sorted to the top by the server. */
+.overview .board { padding-bottom: 8px; }
+.overview .board .card-head { align-items: center; }
+.overview .board .card-head h2 { flex: 1; margin: 0; }
+.board-list { margin: 0; padding: 0; list-style: none; }
+.board-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) 108px minmax(240px, 1.3fr) 68px 68px 76px;
+  align-items: center;
+  gap: 0 20px;
+  font-size: 13px; line-height: 20px;
+}
+.board-list .board-row { min-height: 60px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.board-labels { padding-bottom: 8px; font-size: 12px; line-height: 16px; color: var(--text-faint); }
+.board-span { display: flex; justify-content: space-between; }
+.board-labels > :nth-child(4), .board-labels > :nth-child(5), .board-time { text-align: right; }
+.board-name { min-width: 0; }
+.board-name > a { margin-right: 4px; font-weight: 600; color: var(--text); text-decoration-color: transparent; overflow-wrap: anywhere; }
+.board-name > a:hover { color: var(--brand); text-decoration-color: currentColor; }
+.board-deletes { display: inline-block; color: var(--text-faint); vertical-align: -2px; }
+.board-deletes svg { display: block; width: 14px; height: 14px; }
+/* The pill beside it says how bad it is; the reason itself stays readable. */
+.board-sub { font-size: 12px; line-height: 18px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-sub[title] { color: var(--text-dim); }
+.board-time { color: var(--text-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.board-action { text-align: right; }
+.board-blank { font-size: 12px; color: var(--text-faint); }
+
+/* --- runs and storage, side by side --------------------------------------- */
+.overview-cols { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(280px, 1fr); gap: 16px; }
+.overview-cols > .card { margin: 0; }
+.overview-cols > .card:only-child { grid-column: 1 / -1; }
+
+.overview .storage { padding-top: 17px; }
+.overview .storage .card-head { align-items: center; margin-bottom: 8px; }
 .overview .storage .card-head h2 { flex: 1; margin: 0; }
-.head-value { margin-left: 6px; font-weight: 400; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.storage-total { margin: 0 0 8px; font-size: 13px; line-height: 20px; color: var(--text-dim); }
+.storage-total strong { display: block; font-size: 28px; line-height: 36px; font-weight: 650; letter-spacing: -0.03em; color: var(--text); font-variant-numeric: tabular-nums; }
 .storage-list { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }
-.storage-list li { padding: 8px 0; }
+.storage-list li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 10px 0; }
+.storage-list .mark { grid-row: 1 / 4; }
+.storage-list li > :not(.mark) { grid-column: 2; }
+.storage-list li:last-child { padding-bottom: 0; }
 .storage-line { display: flex; align-items: center; gap: 8px; }
-.storage-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.storage-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .storage-size { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
 .storage-share { flex: none; min-width: 36px; text-align: right; color: var(--text-faint); font-variant-numeric: tabular-nums; }
-.share-bar { display: block; height: 3px; margin-top: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
-.share-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--mark); }
+.storage-meta { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 16px; color: var(--text-faint); }
+.storage-meta > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.storage-meta > :last-child:not(:first-child) { flex: none; }
+.share-bar { display: block; height: 4px; margin: 4px 0; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.share-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--meter); }
 
 /* --- setup stepper ------------------------------------------------------- */
 .overview .setup-card .card-head { margin-bottom: 16px; align-items: flex-start; }
@@ -189,18 +206,23 @@
 .overview .first-run .btn { flex: none; margin-left: auto; }
 
 @media (max-width: 1240px) {
-  .overview-cols.charts { grid-template-columns: minmax(0, 1fr); }
-  .overview-stats.stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-cols { grid-template-columns: minmax(0, 1fr); }
+  .figures dd { font-size: 24px; line-height: 32px; }
 }
 
 /* Too narrow for one line: the history takes a line of its own. */
 @media (max-width: 1100px) {
+  .overview-top { grid-template-columns: minmax(0, 1fr); }
+  /* Full width now, so the card reads across: the count, then what is wrong. */
+  .health { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); grid-template-rows: auto auto auto 1fr; gap: 0 40px; }
+  .health > :not(.health-art) { grid-column: 1; }
+  .health > .health-list { grid-column: 2; grid-row: 1 / 5; align-self: center; }
+  .health > .health-next { margin-top: 0; align-self: end; }
   .board-labels { display: none; }
   .board-list .board-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 16px; padding: 12px 0; }
   .board-name { grid-area: 1 / 1 / 2 / 2; }
   .board-state { grid-area: 1 / 2 / 2 / 4; justify-self: end; }
-  .board-state .small { padding: 0; text-align: right; }
-  .board-error { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
+  .board-sub[title] { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
   .board-days { grid-area: 2 / 1 / 3 / 4; }
   .board-time { grid-row: 3; text-align: left; }
   .board-time::before { content: attr(data-label) " "; color: var(--text-faint); }
@@ -211,16 +233,24 @@
 @media (max-width: 860px) {
   .overview .board .card-head { flex-wrap: wrap; gap: 8px 16px; }
   .overview .board .legend { order: 1; flex-basis: 100%; }
-  .overview .activity-track { width: calc(100% - 2px); gap: 1px; }
-  .board-cell { padding: 0 1px; }
-  .overview-stats { gap: 12px; }
-  .overview-stats .stat { padding: 12px 14px; }
-  .overview-stats .stat .value { font-size: 22px; line-height: 28px; }
-  .overview-stats .stat-icon { display: none; }
+  .overview .activity-track { width: calc(100% - 2px); }
+  .overview .activity .legend { padding-left: 0; }
+  .overview .page-head > div:first-child { flex-basis: 0; }
+  /* A run is two lines here: what it was and how it went, then its numbers. */
+  .overview .table-wrap table.stack tr { grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px 12px; }
   .overview .first-run { flex-wrap: wrap; align-items: flex-start; }
   .overview .first-run p { flex-basis: calc(100% - 48px); }
   .overview .first-run .btn { margin-left: 48px; }
 }
 
-/* The error line under a failed run's name stays tight to the name. */
-.overview .runs-table .row-error { margin-top: 0; line-height: 16px; }
+@media (max-width: 600px) {
+  .health { display: flex; }
+  .health > .health-list, .health > .health-next { align-self: stretch; }
+  .health > .health-next { margin-top: 8px; }
+  .figures { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 20px; }
+  .figures > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; }
+  .figures > div:first-child { padding-top: 0; }
+  .figures > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--border-soft); }
+  .figures dt { grid-row: 1 / 3; align-self: center; }
+  .figures dd { font-size: 20px; line-height: 28px; text-align: right; }
+}

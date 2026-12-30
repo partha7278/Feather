@@ -11,65 +11,59 @@
   {{end}}
 </div>
 
+{{if .Data.Sources}}
+<ul class="conn-list" aria-label="MongoDB accounts">
+  {{range .Data.Sources}}
+  {{$used := index $.Data.UsedBy .Alias}}
+  <li class="card conn">
+    <div class="conn-head">
+      {{template "mark" "mongodb"}}
+      <div class="conn-title">
+        <h2><a href="/mongo/{{.ID}}">{{.Alias}}</a>{{if not .Enabled}} <span class="badge muted">Disabled</span>{{end}}</h2>
+        <p class="clamp"{{with .Note}} title="{{.}}"{{end}}>MongoDB{{with .Note}} · {{.}}{{end}}</p>
+      </div>
+      <details class="row-menu">
+        <summary class="btn small ghost icon-only" aria-label="More actions for {{.Alias}}" title="More actions">{{template "icon-more"}}</summary>
+        <div class="menu" role="menu">
+          <a class="menu-item" href="/mongo/{{.ID}}" role="menuitem">{{template "icon-pencil"}}Edit</a>
+          <div class="menu-sep" role="separator"></div>
+          <form method="post" action="/mongo/{{.ID}}/delete" data-confirm="Remove the MongoDB account {{.Alias}}?">
+            <input type="hidden" name="csrf" value="{{$.CSRF}}">
+            <button class="menu-item danger" type="submit" role="menuitem">{{template "icon-trash"}}Remove</button>
+          </form>
+        </div>
+      </details>
+    </div>
+    <div class="conn-body">
+    <dl class="conn-facts">
+      <div class="wide"><dt>Connection</dt><dd class="mono" title="{{.Preview}}">{{.Preview}}</dd></div>
+      <div><dt>Auth source</dt><dd class="mono">{{.AuthSource}}</dd></div>
+      <div class="wide"><dt>Used by</dt><dd>{{if $used}}{{range $i, $name := $used}}{{if $i}}, {{end}}<span class="nowrap">{{$name}}</span>{{end}}{{else}}<span class="dim">No config yet</span>{{end}}</dd></div>
+    </dl>
+    </div>
+    {{if .Check.Error}}<p class="conn-error" title="{{.Check.Error}}">{{truncate 240 .Check.Error}}</p>{{end}}
+    <div class="conn-foot">
+      <div class="conn-check">
+        {{if .Check.Tested}}
+        <span class="status {{if .Check.OK}}good{{else}}bad{{end}}">{{if .Check.OK}}Reachable{{else}}Failed{{end}}</span> <span class="dim">tested {{since .Check.At}}</span>
+        {{else}}<span class="status muted">Not tested</span>{{end}}
+      </div>
+      <form method="post" action="/mongo/{{.ID}}/test">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <button class="btn small" type="submit">Test<span class="visually-hidden"> {{.Alias}}</span></button>
+      </form>
+    </div>
+  </li>
+  {{end}}
+</ul>
+{{else}}
 <div class="card flush">
-  {{if .Data.Sources}}
-  <div class="table-wrap" tabindex="0" role="region" aria-label="MongoDB accounts">
-    <table class="align-top acct-table stack">
-      <thead>
-        <tr><th scope="col">MongoDB account</th><th scope="col">Connection</th><th scope="col">Last test</th><th scope="col">Used by</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
-      </thead>
-      <tbody>
-      {{range .Data.Sources}}
-        <tr>
-          <td class="first">
-            <a href="/mongo/{{.ID}}">{{.Alias}}</a>{{if not .Enabled}}<span class="badge muted">Disabled</span>{{end}}
-            {{if .Note}}<div class="small dim clamp" title="{{.Note}}">{{.Note}}</div>{{end}}
-          </td>
-          <td class="acct-where span" data-label="Connection">
-            <span class="mono acct-truncate" title="{{.Preview}}">{{.Preview}}</span>
-            <div class="small dim">Auth source <span class="mono">{{.AuthSource}}</span></div>
-          </td>
-          <td class="small acct-check" data-label="Last test">
-            {{if .Check.Tested}}
-              <span class="status {{if .Check.OK}}good{{else}}bad{{end}}">{{if .Check.OK}}Reachable{{else}}Failed{{end}}</span> <span class="dim">· {{since .Check.At}}</span>
-              {{if .Check.Error}}<div class="dim clamp" title="{{.Check.Error}}">{{truncate 140 .Check.Error}}</div>{{end}}
-            {{else}}
-              <span class="status muted">Not tested</span>
-            {{end}}
-          </td>
-          <td class="small acct-used" data-label="Used by">
-            {{$used := index $.Data.UsedBy .Alias}}
-            {{if $used}}{{range $i, $name := $used}}{{if $i}}, {{end}}<span class="nowrap">{{$name}}</span>{{end}}{{else}}<span class="dim acct-unused">Not used</span>{{end}}
-          </td>
-          <td class="actions">
-            <form method="post" action="/mongo/{{.ID}}/test">
-              <input type="hidden" name="csrf" value="{{$.CSRF}}">
-              <button class="btn small" type="submit">Test</button>
-            </form>
-            <details class="row-menu">
-              <summary class="btn small ghost icon-only" aria-label="More actions for {{.Alias}}" title="More actions">{{template "icon-more"}}</summary>
-              <div class="menu" role="menu">
-                <a class="menu-item" href="/mongo/{{.ID}}" role="menuitem">{{template "icon-pencil"}}Edit</a>
-                <div class="menu-sep" role="separator"></div>
-                <form method="post" action="/mongo/{{.ID}}/delete" data-confirm="Remove the MongoDB account {{.Alias}}?">
-                  <input type="hidden" name="csrf" value="{{$.CSRF}}">
-                  <button class="menu-item danger" type="submit" role="menuitem">{{template "icon-trash"}}Remove</button>
-                </form>
-              </div>
-            </details>
-          </td>
-        </tr>
-      {{end}}
-      </tbody>
-    </table>
-  </div>
-  {{else}}
   <div class="empty">
     <span class="empty-icon">{{template "icon-database"}}</span>
     <h3>No MongoDB accounts yet</h3>
     <p>Add the cluster you want to archive from. Each retention config names the MongoDB account it reads.</p>
     <a class="btn primary" href="/mongo/new">{{template "icon-plus"}} Add MongoDB account</a>
   </div>
-  {{end}}
 </div>
+{{end}}
 {{end}}

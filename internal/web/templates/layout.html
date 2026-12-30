@@ -88,11 +88,11 @@
           <span class="account-email" title="{{.User.Email}}">{{.User.Email}}</span>
           <span class="account-role">Administrator</span>
         </div>
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <button class="sign-out" type="submit" title="Sign out" aria-label="Sign out">{{template "icon-logout"}}</button>
+        </form>
       </div>
-      <form method="post" action="/logout">
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <button class="sign-out" type="submit">{{template "icon-logout"}} Sign out</button>
-      </form>
     </div>
     </div>
   </nav>
@@ -105,13 +105,22 @@
   </main>
 </div>
 {{else}}
-<main class="centred" id="main" tabindex="-1">
-  <div class="centred-inner">
+<div class="auth-page">
+  <div class="auth-panel">
+    <img class="auth-art" src="{{asset "/static/feather-art.svg"}}" alt="">
     {{template "brand" .}}
-    {{template "flash" .}}
-    {{template "content" .}}
+    <div>
+      <p class="auth-promise">Archive it. Check every copy. Only then delete.</p>
+      <p>Feather moves old MongoDB and PostgreSQL records to cold storage, and keeps the source until each copy is verified.</p>
+    </div>
   </div>
-</main>
+  <main class="centred" id="main" tabindex="-1">
+    <div class="centred-inner">
+      {{template "flash" .}}
+      {{template "content" .}}
+    </div>
+  </main>
+</div>
 {{end}}
 <script src="{{asset "/static/app.js"}}"></script>
 </body>

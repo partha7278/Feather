@@ -230,6 +230,7 @@
           {{$usable := and .Enabled .Ready}}
           <label>
             <input type="checkbox" name="destinations" value="{{.Alias}}" {{if contains $job.Destinations .Alias}}checked{{end}} {{if not $usable}}disabled{{end}}>
+            {{template "mark" (print .Provider)}}
             <span>
               <strong>{{.Alias}}</strong>
               <span class="meta">

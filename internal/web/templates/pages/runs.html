@@ -43,8 +43,11 @@
         </tr>
       </thead>
       <tbody>
+      {{$day := ""}}
       {{range .Data.Runs}}
-        <tr{{if .Error}} class="has-error"{{end}}>
+        {{$on := day .StartedAt}}
+        {{if ne $on $day}}{{$day = $on}}<tr class="group-row"><th scope="colgroup" colspan="9">{{$on}}</th></tr>{{end}}
+        <tr>
           <td class="first">
             <a href="/runs/{{.RunID}}" aria-label="{{.ConfigName}}, run started {{datetime .StartedAt}}">{{.ConfigName}}</a>
             {{if and .DryRun (ne (print .Status) "dry_run")}}<span class="badge muted">Dry run</span>{{end}}
@@ -52,12 +55,12 @@
           </td>
           <td data-label="Status">{{if eq (print .Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone .Status}}">{{statusLabel .Status}}</span>{{end}}{{if not .FinishedAt}}{{with phaseLabel .Phase}}<div class="small dim run-phase">{{.}}</div>{{end}}{{end}}</td>
           <td class="small dim nowrap run-trigger" data-label="Trigger">{{if eq (print .Trigger) "cron"}}Scheduled{{else if eq (print .Trigger) "ui"}}Control panel{{else if eq (print .Trigger) "manual"}}Command line{{else}}{{.Trigger}}{{end}}</td>
-          <td class="nowrap" data-label="Started" title="{{since .StartedAt}}">{{datetime .StartedAt}}</td>
+          <td class="nowrap dim" data-label="Started"><time datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z"}}" title="{{datetime .StartedAt}}, {{since .StartedAt}}">{{clock .StartedAt}}</time></td>
           <td class="num dim" data-label="Duration">{{duration .Duration}}</td>
-          <td class="num{{if eq .DocsScanned 0}} zero{{end}} run-scanned" data-label="Scanned">{{number .DocsScanned}}</td>
-          <td class="num{{if eq .DocsArchived 0}} zero{{else if .DryRun}} dim{{end}}" data-label="Archived"{{if .DryRun}} title="Dry run: would archive {{number .DocsArchived}}"{{end}}>{{number .DocsArchived}}</td>
-          <td class="num{{if eq .DocsDeleted 0}} zero{{else}} deleted{{end}}" data-label="Deleted">{{number .DocsDeleted}}</td>
-          {{if .DryRun}}<td class="num dim not-uploaded" data-label="Stored" title="Dry run: {{bytes .BytesStored}} compressed, nothing uploaded">not uploaded</td>{{else}}<td class="num{{if eq .BytesStored 0}} zero{{end}}" data-label="Stored">{{bytes .BytesStored}}</td>{{end}}
+          <td class="num{{if eq .DocsScanned 0}} zero{{end}} run-scanned" data-label="Scanned">{{template "count" .DocsScanned}}</td>
+          <td class="num{{if eq .DocsArchived 0}} zero{{else if .DryRun}} dim{{end}}" data-label="Archived"{{if .DryRun}} title="Dry run: would archive {{number .DocsArchived}}"{{end}}>{{template "count" .DocsArchived}}</td>
+          <td class="num{{if eq .DocsDeleted 0}} zero{{end}}" data-label="Deleted">{{template "count" .DocsDeleted}}</td>
+          {{if .DryRun}}<td class="num dim not-uploaded" data-label="Stored" title="Dry run: {{bytes .BytesStored}} compressed, nothing uploaded">not uploaded</td>{{else}}<td class="num{{if eq .BytesStored 0}} zero{{end}}" data-label="Stored">{{if .BytesStored}}{{bytes .BytesStored}}{{else}}{{template "count" .BytesStored}}{{end}}</td>{{end}}
         </tr>
       {{end}}
       </tbody>
@@ -90,3 +93,7 @@
   {{end}}
 </div>
 {{end}}
+
+{{/* A number in a long column: nothing is a dash, so the rows that did
+     something stand out. */}}
+{{define "count"}}{{if .}}{{number .}}{{else}}<span aria-hidden="true">—</span><span class="visually-hidden">0</span>{{end}}{{end}}

@@ -72,13 +72,27 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A chart of one or two days is mostly blank, so until there are more the
+	// page shows what the latest run did instead.
+	chart := newActivityChart(activity)
+	var flow *runFlow
+	if last := newest(latest); last != nil && (chart == nil || chart.Active < sparseDays) {
+		artifacts, files, err := s.app.Store.Artifacts(r.Context(), store.ArtifactQuery{RunID: last.RunID.String(), Limit: 500})
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		flow = newRunFlow(*last, artifacts, files)
+	}
+
 	s.render(w, r, "dashboard", pageData{
 		Title: "Overview",
 		Nav:   "dashboard",
 		Data: map[string]any{
 			"Totals":   totals,
 			"Recent":   recent,
-			"Activity": newActivityChart(activity),
+			"Activity": chart,
+			"Flow":     flow,
 			"Storage":  newStorageChart(usage),
 			"Board":    newStatusBoard(jobs, latest, health, history, running, s.app.Scheduler.NextRuns()),
 			"NeedsSetupSteps": map[string]bool{
@@ -228,7 +242,7 @@ func (s *Server) handleRunDetail(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	artifacts, _, err := s.app.Store.Artifacts(r.Context(), store.ArtifactQuery{RunID: id.String(), Limit: 500})
+	artifacts, files, err := s.app.Store.Artifacts(r.Context(), store.ArtifactQuery{RunID: id.String(), Limit: 500})
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -258,6 +272,8 @@ func (s *Server) handleRunDetail(w http.ResponseWriter, r *http.Request) {
 			"Run":       run,
 			"Filter":    filter,
 			"Artifacts": artifacts,
+			"Files":     files,
+			"Flow":      newRunFlow(run, artifacts, files),
 			"Steps":     steps,
 		},
 	})

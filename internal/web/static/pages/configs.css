@@ -1,38 +1,60 @@
 /* Retention config list and form — page-only styles. Shared components live in /static/app.css.
    This file is linked on every page, so every rule is scoped under .configs-page. */
 
-/* --- list ---------------------------------------------------------------- */
+/* --- list ----------------------------------------------------------------
+   A card per config: what it is called and when it runs, what it does as a
+   flow, and how that has been going. */
 
-/* Name cell: the name and its state badges wrap together; a long name breaks
-   at its dashes instead of stretching the table. */
-.configs-page .cfg-cell { max-width: 24rem; }
-.configs-page .cfg-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.configs-page .cfg-name > a { min-width: 0; overflow-wrap: anywhere; }
-.configs-page .cfg-name > .badge { margin: 0; }
-.configs-page .cfg-source .badge { margin-left: 4px; }
-.configs-page .cfg-source { margin-top: 2px; overflow-wrap: break-word; }
-.configs-page .cfg-dests > div + div { margin-top: 2px; }
-/* A deleting config with one destination: a quiet warning line, not a second pill
-   next to the "deletes" badge. */
-.configs-page .cfg-one-copy { margin-top: 2px; color: var(--warn); font-weight: 500; }
+.cfg-list { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.cfg-card { margin: 0; padding-bottom: 0; }
+.cfg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.cfg-title { min-width: 0; }
+.cfg-title h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 16px; line-height: 24px; }
+.cfg-title h2 a { min-width: 0; color: var(--text); text-decoration-color: transparent; overflow-wrap: anywhere; }
+.cfg-title h2 a:hover { color: var(--brand); text-decoration-color: currentColor; }
+.cfg-title h2 :is(.badge, .status) { margin: 0; letter-spacing: 0; }
+.cfg-when { display: flex; gap: 6px; margin: 2px 0 0; font-size: 13px; line-height: 20px; color: var(--text-dim); }
+.cfg-when svg { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--text-faint); }
+.cfg-schedule { color: var(--text); font-weight: 500; }
+.cfg-actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.cfg-actions form { margin: 0; }
+/* Running a config that deletes: the play icon carries the tone, nothing louder. */
+.cfg-run-deletes svg { color: var(--bad); }
 .configs-page .page-head p { text-wrap: pretty; }
 
-/* After archiving: the state on one line, its switch under it, so the column
-   stays narrow with the longer "deletes from MongoDB" wording. */
-.configs-page .cfg-deletion .state-pair { flex-direction: column; align-items: flex-start; gap: 0; }
-.configs-page .cfg-deletion .state-pair .btn.link { padding: 0; line-height: 18px; margin-top: 2px; }
+.cfg-card .flow-box { margin: 16px 0; }
+.cfg-flow { --arrow-y: 44px; --cols: minmax(190px, 1.3fr) minmax(0, 2.6fr) minmax(184px, 1fr); }
+/* A deleting config with one destination: a quiet warning on the count itself. */
+.cfg-one-copy { color: var(--warn); }
+.node-then { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 8px 12px; }
+.node-then form { margin: 0; }
+.node-then .switch { font-weight: 600; }
+.node-then > span { padding-left: 40px; }
+.node-then.deletes { border-color: var(--warn-line); background: var(--warn-soft); }
+.node-then.deletes > span { color: var(--warn); }
+.node-then.deletes .switch:hover { background: color-mix(in srgb, var(--warn) 10%, transparent); }
+
+.cfg-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 32px; margin: 0 calc(var(--card-pad) * -1); padding: 8px var(--card-pad); border-top: 1px solid var(--border-soft); font-size: 13px; line-height: 20px; color: var(--text-dim); }
+.cfg-last { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 28px; }
+.cfg-last > .status, .cfg-numbers { flex: none; }
+.cfg-numbers { font-variant-numeric: tabular-nums; }
+.cfg-numbers a { color: inherit; text-decoration-color: var(--border-strong); }
+.cfg-numbers a:hover { color: var(--brand); }
+.cfg-problem { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bad); }
+.cfg-history { display: flex; flex: 0 0 300px; align-items: center; gap: 12px; font-size: 12px; color: var(--text-faint); }
+.cfg-history .board-cells { flex: 1; height: 24px; }
 
 /* --- form ---------------------------------------------------------------- */
 
 /* The interval note sits under four fields that each carry a hint; pull it up. */
 .config-form-page .cfg-schedule-note { margin: 4px 0 0; }
 
+/* A file name is one long token; on a phone it breaks where it must. */
+.config-form-page [data-key-preview] { overflow-wrap: anywhere; }
+
 /* The header buttons act on the saved config; the note says so under them. */
 .config-form-page .page-actions { flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; max-width: 480px; }
 .config-form-page .cfg-saved-hint { flex: 1 1 100%; margin: 0; text-align: right; }
-
-/* Running a config that deletes: the play icon carries the tone, nothing louder. */
-.config-form-page .cfg-run-deletes svg { color: var(--bad); }
 
 /* Danger zone. Off: a calm bordered switch. On: the switch tints red and the
    deletion settings attach underneath it as one panel. */
@@ -90,16 +112,15 @@
 
 /* --- narrow screens ------------------------------------------------------ */
 
+@media (max-width: 1100px) {
+  .cfg-foot { flex-wrap: wrap; }
+  .cfg-last { flex: 1 1 100%; flex-wrap: wrap; gap: 0 12px; }
+  .cfg-history { flex: 1 1 100%; padding-bottom: 4px; }
+}
 @media (max-width: 860px) {
-  /* Stacked rows: keep the name clear of the three row actions (run now,
-     edit, more), and let schedule lines wrap inside their half-width slot. */
-  .configs-page .table-wrap table.stack tr:has(> td.actions) > td.first { padding-right: 128px; }
-  .configs-page .table-wrap table.stack td.nowrap { white-space: normal; }
+  .cfg-head { flex-wrap: wrap; }
+  .cfg-problem { white-space: normal; overflow-wrap: anywhere; }
+  .cfg-numbers { flex: 1 1 auto; }
   .config-form-page .page-actions { justify-content: flex-start; }
   .config-form-page .cfg-saved-hint { text-align: left; }
-}
-
-/* Tablet widths: the schedule wraps rather than pushing the last run off. */
-@media (min-width: 861px) and (max-width: 1240px) {
-  .configs-page .configs-table td[data-label="Schedule"] { white-space: normal; }
 }

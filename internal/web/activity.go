@@ -22,6 +22,7 @@ type activityChart struct {
 	Deleted int64
 	Bytes   int64
 	Failed  int64
+	Active  int // days with a run
 }
 
 // Today is the last bar, which is still filling up.
@@ -42,6 +43,9 @@ func newActivityChart(days []store.DayActivity) *activityChart {
 	var runs, highest int64
 	for _, day := range days {
 		runs += day.Runs
+		if day.Runs > 0 {
+			chart.Active++
+		}
 		highest = max(highest, day.DocsArchived, day.DocsDeleted)
 		chart.Docs += day.DocsArchived
 		chart.Deleted += day.DocsDeleted
