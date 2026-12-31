@@ -38,16 +38,17 @@ func (s *Store) StartRun(ctx context.Context, run *Run) error {
 func (s *Store) FinishRun(ctx context.Context, run *Run) error {
 	finished := time.Now().UTC()
 	run.FinishedAt = &finished
+	run.endPhase(finished)
 
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE feather_runs SET
 			status = ?, finished_at = ?, docs_matched = ?, docs_scanned = ?, docs_archived = ?,
 			docs_deleted = ?, bytes_raw = ?, bytes_compressed = ?, batch_count = ?,
-			error = NULLIF(?, '')
+			phase_times = ?, phase_started_at = NULL, error = NULLIF(?, '')
 		WHERE id = ?`,
 		string(run.Status), timeText(finished), run.DocsMatched, run.DocsScanned, run.DocsArchived,
 		run.DocsDeleted, run.BytesRaw, run.BytesCompressed, run.BatchCount,
-		truncate(run.Error, 4000), run.ID.String())
+		run.PhaseTimes.text(), truncate(run.Error, 4000), run.ID.String())
 	if err != nil {
 		return fmt.Errorf("closing run row: %w", err)
 	}
@@ -69,15 +70,18 @@ func (s *Store) UpdateRunProgress(ctx context.Context, run *Run) error {
 
 // UpdateRunPhase records which stage a run has moved into, along with its
 // counters. They go in one write so the page never shows a new stage beside
-// numbers left over from the previous one.
+// numbers left over from the previous one. The stage being left has its time
+// added to its total.
 func (s *Store) UpdateRunPhase(ctx context.Context, run *Run, phase RunPhase) error {
-	run.Phase = phase
+	now := time.Now().UTC()
+	run.endPhase(now)
+	run.Phase, run.PhaseStartedAt = phase, &now
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE feather_runs SET
-			phase = ?, docs_matched = ?, docs_scanned = ?, docs_archived = ?, docs_deleted = ?,
+			phase = ?, phase_times = ?, phase_started_at = ?, docs_matched = ?, docs_scanned = ?, docs_archived = ?, docs_deleted = ?,
 			bytes_raw = ?, bytes_compressed = ?, batch_count = ?
 		WHERE id = ?`,
-		string(phase), run.DocsMatched, run.DocsScanned, run.DocsArchived, run.DocsDeleted,
+		string(phase), run.PhaseTimes.text(), timeText(now), run.DocsMatched, run.DocsScanned, run.DocsArchived, run.DocsDeleted,
 		run.BytesRaw, run.BytesCompressed, run.BatchCount, run.ID.String())
 	return err
 }
@@ -233,7 +237,8 @@ func (s *Store) FailStaleRuns(ctx context.Context, host string) (int64, error) {
 
 const runColumns = `
 	id, config_name, status, trigger, dry_run, started_at, finished_at,
-	docs_matched, docs_scanned, docs_archived, docs_deleted, bytes_compressed, batch_count, phase, COALESCE(error, '')`
+	docs_matched, docs_scanned, docs_archived, docs_deleted, bytes_compressed, batch_count, phase, COALESCE(error, ''),
+	phase_times, phase_started_at`
 
 func scanRunSummary(rows interface{ Scan(...any) error }) (RunSummary, error) {
 	var (
@@ -243,15 +248,20 @@ func scanRunSummary(rows interface{ Scan(...any) error }) (RunSummary, error) {
 		dryRun              int
 		startedAt           string
 		finishedAt          sql.NullString
+		phaseTimes          string
+		phaseStartedAt      sql.NullString
 	)
 	if err := rows.Scan(&id, &summary.ConfigName, &status, &trigger, &dryRun, &startedAt, &finishedAt,
 		&summary.DocsMatched, &summary.DocsScanned, &summary.DocsArchived, &summary.DocsDeleted,
-		&summary.BytesStored, &summary.Batches, &phase, &summary.Error); err != nil {
+		&summary.BytesStored, &summary.Batches, &phase, &summary.Error,
+		&phaseTimes, &phaseStartedAt); err != nil {
 		return summary, err
 	}
 	summary.RunID, _ = uuid.Parse(id)
 	summary.Status = RunStatus(status)
 	summary.Phase = RunPhase(phase)
+	summary.PhaseTimes = parsePhaseTimes(phaseTimes)
+	summary.PhaseStartedAt = scanTime(phaseStartedAt)
 	summary.Trigger = TriggerKind(trigger)
 	summary.DryRun = dryRun != 0
 	started, err := parseTime(startedAt)
@@ -336,8 +346,12 @@ func (s *Store) RecentRuns(ctx context.Context, configName string, limit int) ([
 type RunQuery struct {
 	ConfigName string
 	Status     RunStatus
-	Limit      int
-	Offset     int
+	// From and Before bound when a run started: From is included, Before is
+	// not. A zero time leaves that side open.
+	From   time.Time
+	Before time.Time
+	Limit  int
+	Offset int
 }
 
 // Runs returns one page of matching runs, newest first, with the total count.
@@ -354,6 +368,14 @@ func (s *Store) Runs(ctx context.Context, q RunQuery) ([]RunSummary, int64, erro
 	if q.Status != "" {
 		where = append(where, "status = ?")
 		args = append(args, string(q.Status))
+	}
+	if !q.From.IsZero() {
+		where = append(where, "started_at >= ?")
+		args = append(args, timeText(q.From))
+	}
+	if !q.Before.IsZero() {
+		where = append(where, "started_at < ?")
+		args = append(args, timeText(q.Before))
 	}
 	clause := " WHERE " + joinAnd(where)
 

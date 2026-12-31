@@ -615,12 +615,13 @@ func (s *Server) handleConfigPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	estimate := s.matchEstimate(r.Context(), job, matching)
 	if job.Retention.DeleteAfterArchive {
-		s.setFlash(w, "info", "%s records match right now. With deletion on, a run would archive and then delete them. Resolved filter: %s",
-			humanNumber(matching), resolved)
+		s.setFlash(w, "info", "%s records match right now. With deletion on, a run would archive and then delete them.%s Resolved filter: %s",
+			humanNumber(matching), estimate, resolved)
 	} else {
-		s.setFlash(w, "ok", "%s records match right now. Deletion is off, so a run would copy them and leave them in place. Resolved filter: %s",
-			humanNumber(matching), resolved)
+		s.setFlash(w, "ok", "%s records match right now. Deletion is off, so a run would copy them and leave them in place.%s Resolved filter: %s",
+			humanNumber(matching), estimate, resolved)
 	}
 	s.redirectBack(w, r, configFormPath(record.ID))
 }

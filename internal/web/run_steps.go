@@ -1,6 +1,9 @@
 package web
 
 import (
+	"math"
+	"time"
+
 	"github.com/unifers/feather/internal/config"
 	"github.com/unifers/feather/internal/store"
 )
@@ -10,6 +13,33 @@ type runStep struct {
 	Label  string
 	Detail string
 	State  string // "done", "active" or "pending"
+	Took   string // time spent in it so far, over every batch; "" if none
+}
+
+// stageTime is one line of a finished run's time by stage.
+type stageTime struct {
+	Label string
+	Took  time.Duration
+	Share int // percentage of the whole run
+}
+
+// stageTimes is where a finished run's time went, in the order the stages
+// happen. It is empty for a run from before the times were recorded.
+func stageTimes(run store.RunSummary) []stageTime {
+	var out []stageTime
+	total := run.Duration()
+	for _, phase := range []store.RunPhase{store.PhaseCounting, store.PhaseFetching, store.PhaseUploading, store.PhaseDeleting} {
+		took, reached := run.PhaseTimes[phase]
+		if !reached {
+			continue
+		}
+		stage := stageTime{Label: phaseLabels[phase], Took: took}
+		if total > 0 {
+			stage.Share = min(100, int(math.Round(100*float64(took)/float64(total))))
+		}
+		out = append(out, stage)
+	}
+	return out
 }
 
 // phaseLabels names each stage in the words the run page uses. Compression is
@@ -59,6 +89,9 @@ func runSteps(run store.RunSummary, deletes bool) []runStep {
 			step.State = "done"
 		case i == current:
 			step.State = "active"
+		}
+		if took := run.PhaseTime(phase); took > 0 {
+			step.Took = humanDuration(took)
 		}
 		switch phase {
 		case store.PhaseCounting:

@@ -43,6 +43,7 @@
         </form>
         {{end}}
         <a class="btn small" href="/configs/{{.ID}}">Edit<span class="visually-hidden"> {{$job.Name}}</span></a>
+        <a class="btn small" href="/runs{{queryString "config" .ID}}">Runs<span class="visually-hidden"> of {{$job.Name}}</span></a>
         <details class="row-menu">
           <summary class="btn small ghost icon-only" aria-label="More actions for {{$job.Name}}" title="More actions">{{template "icon-more"}}</summary>
           <div class="menu" role="menu">

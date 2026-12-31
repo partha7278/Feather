@@ -7,7 +7,7 @@
 </div>
 
 <div class="card flush">
-  {{if or .Data.Runs .Data.ConfigName .Data.Status}}
+  {{if or .Data.Runs .Data.ConfigName .Data.Filtered}}
   <form method="get" action="/runs" class="filters toolbar">
     <div class="field">
       <label for="run-config">Config</label>
@@ -15,7 +15,7 @@
         <option value="">All configs</option>
         {{if and .Data.ConfigName (not .Data.KnownJob)}}<option value="{{.Data.ConfigName}}" selected>{{.Data.ConfigName}} (removed)</option>{{end}}
         {{range .Data.Jobs}}
-          <option value="{{.Config.Name}}" {{if eq .Config.Name $.Data.ConfigName}}selected{{end}}>{{.Config.Name}}</option>
+          <option value="{{.ID}}" {{if eq .ID $.Data.ConfigKey}}selected{{end}}>{{.Config.Name}}</option>
         {{end}}
       </select>
     </div>
@@ -28,8 +28,20 @@
         {{end}}
       </select>
     </div>
-    <button class="btn" type="submit" data-autosubmit-fallback>Filter</button>
-    {{if or .Data.ConfigName .Data.Status}}<a class="btn ghost" href="/runs">Clear</a>{{end}}
+    {{/* app.js turns the two dates into one range picker. Every filter then
+         submits itself, so the button goes too. */}}
+    <div class="date-range" data-date-range data-today="{{.Data.Today}}">
+      <div class="field">
+        <label for="run-from">From</label>
+        <input type="date" id="run-from" name="from" value="{{.Data.From}}">
+      </div>
+      <div class="field">
+        <label for="run-to">To</label>
+        <input type="date" id="run-to" name="to" value="{{.Data.To}}">
+      </div>
+      <button class="btn" type="submit">Filter</button>
+    </div>
+    {{if or .Data.ConfigName .Data.Filtered}}<a class="btn ghost" href="/runs">Clear</a>{{end}}
   </form>
   {{end}}
   {{if .Data.Runs}}
@@ -69,16 +81,16 @@
   <div class="pager">
     <span>{{number .Data.Total}} {{if eq .Data.Total 1}}run{{else}}runs{{end}}{{if gt .Data.Pages 1}} · page {{.Data.Page}} of {{.Data.Pages}}{{end}}</span>
     <span>
-      {{if .Data.HasPrev}}<a class="btn small" href="/runs{{queryString "config" .Data.ConfigName "status" .Data.Status "page" (sub .Data.Page 1)}}">Previous</a>{{end}}
-      {{if .Data.HasNext}}<a class="btn small" href="/runs{{queryString "config" .Data.ConfigName "status" .Data.Status "page" (add .Data.Page 1)}}">Next</a>{{end}}
+      {{if .Data.HasPrev}}<a class="btn small" href="/runs{{queryString "config" .Data.ConfigKey "status" .Data.Status "from" .Data.From "to" .Data.To "page" (sub .Data.Page 1)}}">Previous</a>{{end}}
+      {{if .Data.HasNext}}<a class="btn small" href="/runs{{queryString "config" .Data.ConfigKey "status" .Data.Status "from" .Data.From "to" .Data.To "page" (add .Data.Page 1)}}">Next</a>{{end}}
     </span>
   </div>
   {{else}}
   <div class="empty">
-    <span class="empty-icon">{{if .Data.Status}}{{template "icon-search"}}{{else}}{{template "icon-activity"}}{{end}}</span>
-    {{if .Data.Status}}
+    <span class="empty-icon">{{if .Data.Filtered}}{{template "icon-search"}}{{else}}{{template "icon-activity"}}{{end}}</span>
+    {{if .Data.Filtered}}
     <h3>No runs match these filters</h3>
-    <p>Try another status or config, or clear the filters to see every run.</p>
+    <p>Try another config, status or date range, or clear the filters to see every run.</p>
     <a class="btn" href="/runs">Clear filters</a>
     {{else if .Data.ConfigName}}
     <h3>No runs for {{.Data.ConfigName}}</h3>

@@ -739,6 +739,9 @@ func (s *Store) SaveJob(ctx context.Context, record *JobRecord) error {
 			append(args, record.ID, timeText(now))...)
 	} else {
 		record.UpdatedAt = now
+		if err := carryHistory(ctx, tx, record.ID, job.Name); err != nil {
+			return err
+		}
 		_, err = tx.ExecContext(ctx, `
 			UPDATE job_configs SET name = ?, enabled = ?, mongo_source_alias = ?, db_name = ?,
 				collection_name = ?, filter_json = ?, projection_json = ?, read_preference = ?,
@@ -765,6 +768,37 @@ func (s *Store) SaveJob(ctx context.Context, record *JobRecord) error {
 		}
 	}
 	return tx.Commit()
+}
+
+// carryHistory moves a config's runs and archives to the name it is about to be
+// saved under. Both are filed by name, so without this a rename left them
+// behind: the config read as never run, its interval schedule lost its anchor,
+// and restore could not find the account its archives came from. It must be
+// called before the config's own row changes, and does nothing if the name is
+// the same.
+func carryHistory(ctx context.Context, tx *sql.Tx, id, name string) error {
+	for _, table := range []string{"feather_runs", "feather_artifacts"} {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE `+table+` SET config_name = ?1
+			WHERE config_name = (SELECT name FROM job_configs WHERE id = ?2 AND name <> ?1)`,
+			name, id); err != nil {
+			return fmt.Errorf("moving the history of the config to %q: %w", name, err)
+		}
+	}
+
+	// The lease is held by name too. Renaming under a live run would leave the
+	// new name unclaimed, and a second run could start deleting beside it.
+	var running string
+	err := tx.QueryRowContext(ctx, `
+		SELECT j.name FROM job_configs j JOIN job_leases l ON l.config_name = j.name
+		WHERE j.id = ? AND j.name <> ? AND l.expires_at >= ?`, id, name, nowText()).Scan(&running)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("%s is running, so it cannot be renamed yet: wait for the run to finish or stop it first", running)
 }
 
 // SetJobEnabled parks or resumes a config without touching anything else.

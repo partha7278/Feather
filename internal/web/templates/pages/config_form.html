@@ -14,6 +14,7 @@
   </div>
   {{if not $isNew}}
   <div class="page-actions">
+    <a class="btn ghost" href="/runs{{queryString "config" $r.ID}}">{{template "icon-activity"}} View runs</a>
     <form method="post" action="/configs/{{$r.ID}}/preview">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <button class="btn ghost" type="submit" title="Counts what the saved filter selects right now" data-saved-action>Count matches</button>
@@ -66,7 +67,7 @@
       <div class="field field-name">
         <label for="name">Name</label>
         <input type="text" id="name" name="name" value="{{$job.Name}}" required placeholder="orders-archive" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]*" aria-describedby="name-hint" {{if $isNew}}autofocus{{end}}>
-        <p class="hint" id="name-hint">Letters, numbers, dots, dashes and underscores. Used in file names and on the command line.</p>
+        <p class="hint" id="name-hint">Letters, numbers, dots, dashes and underscores. Used in file names and on the command line.{{if not $isNew}} Renaming keeps its runs and archives.{{end}}</p>
       </div>
       <div class="field inline tight">
         <input type="checkbox" id="enabled" name="enabled" {{if $job.IsEnabled}}checked{{end}}>
@@ -134,7 +135,8 @@
           </p>
           <p class="hint">
             Calendar tokens: <code>{{"{{nowMonth-1}}"}}-01</code> is the 1st of last month, <code>{{"{{nowMonth}}"}}-31</code> the last day of this month
-            (a day the month does not have becomes its last day), and <code>{{"{{nowMonth-1d}}"}}</code> yesterday's date.
+            (a day the month does not have becomes its last day),
+            <code>{{"{{nowMonth-1}}"}}-end-1d</code> the day before the last day of last month, and <code>{{"{{nowMonth-1d}}"}}</code> yesterday's date.
             The month follows the schedule's timezone; each date means 00:00 UTC, so for a whole month use
             <code>&lt;</code> or <code>$lt</code> with <code>{{"{{nowMonth+1}}"}}-01</code>.
           </p>

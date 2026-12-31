@@ -12,19 +12,25 @@ import (
 //
 //	{{nowMonth}}-31     day 31 of the current month
 //	{{nowMonth-1}}-01   the 1st of last month
+//	{{nowMonth-1}}-end      the last day of last month
+//	{{nowMonth-1}}-end-1d   the day before that
 //	{{nowMonth-1d}}     yesterday's date
 //
 // Without a "d" the offset counts months and the token stands for YYYY-MM, so
 // the operator picks the day. With one it counts days and is already a full
 // date. The day is part of the match, rather than left as literal text, so that
 // it can be checked against the length of the month it lands in.
-var monthTokenRe = regexp.MustCompile(`\{\{\s*nowMonth\s*(?:([-+])\s*([0-9]{1,4})(d?)\s*)?\}\}(?:-([0-9]+))?`)
+var monthTokenRe = regexp.MustCompile(`\{\{\s*nowMonth\s*(?:([-+])\s*([0-9]{1,4})(d?)\s*)?\}\}(?:-(?:([0-9]+)|(end)([-+][0-9]*[a-z]*)?))?`)
+
+// endOffsetRe is the only offset allowed after "-end". monthTokenRe matches more
+// loosely so that a slip such as -end-1 is refused, not left behind as text.
+var endOffsetRe = regexp.MustCompile(`^-([0-9]{1,4})d$`)
 
 // plainDateRe finds a $date holding only a calendar date or month. MongoDB
 // Extended JSON insists on a full timestamp there.
 var plainDateRe = regexp.MustCompile(`("\$date"\s*:\s*")([0-9]{4}-[0-9]{2})(-[0-9]{2})?"`)
 
-const supportedTokens = "supported: {{now}}, {{now-90d}}, {{now+12h}}, {{nowMonth}}-31, {{nowMonth-1}}-01, {{nowMonth-1d}}"
+const supportedTokens = "supported: {{now}}, {{now-90d}}, {{now+12h}}, {{nowMonth}}-31, {{nowMonth-1}}-01, {{nowMonth-1}}-end, {{nowMonth-1}}-end-1d, {{nowMonth-1d}}"
 
 const dateLayout = "2006-01-02"
 
@@ -37,6 +43,7 @@ func resolveMonthToken(token string, now time.Time) (text string, hasDay bool, e
 		return "", false, fmt.Errorf("unrecognised template token %q (%s)", token, supportedTokens)
 	}
 	sign, amount, unit, dayText := groups[1], groups[2], groups[3], groups[4]
+	atEnd, endOffset := groups[5] != "", groups[6]
 
 	offset := 0
 	if amount != "" {
@@ -50,7 +57,7 @@ func resolveMonthToken(token string, now time.Time) (text string, hasDay bool, e
 
 	year, month, today := now.Date()
 	if unit == "d" {
-		if dayText != "" {
+		if dayText != "" || atEnd {
 			return "", false, fmt.Errorf("token %q: an offset in days is already a full date — remove the day after it", token)
 		}
 		return time.Date(year, month, today+offset, 0, 0, 0, 0, time.UTC).Format(dateLayout), true, nil
@@ -59,6 +66,19 @@ func resolveMonthToken(token string, now time.Time) (text string, hasDay bool, e
 	// Counted from the 1st: a month back from 31 December must be November, not
 	// the "31 November" that normalises to 1 December.
 	first := time.Date(year, month+time.Month(offset), 1, 0, 0, 0, 0, time.UTC)
+	if atEnd {
+		back := 0
+		if endOffset != "" {
+			m := endOffsetRe.FindStringSubmatch(endOffset)
+			if m == nil {
+				return "", false, fmt.Errorf("token %q: after -end only a number of days back is allowed, as in {{nowMonth-1}}-end-1d", token)
+			}
+			if back, err = strconv.Atoi(m[1]); err != nil {
+				return "", false, fmt.Errorf("token %q: %w", token, err)
+			}
+		}
+		return first.AddDate(0, 1, -1-back).Format(dateLayout), true, nil
+	}
 	if dayText == "" {
 		return first.Format("2006-01"), false, nil
 	}

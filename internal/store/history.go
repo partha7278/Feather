@@ -44,7 +44,7 @@ func (s *Store) finishedRuns(ctx context.Context) ([]RunHistory, error) {
 		SELECT id, config_name, config_sha256, db_name, collection_name, filter_json,
 		       trigger, host, status, dry_run, started_at, finished_at,
 		       docs_matched, docs_scanned, docs_archived, docs_deleted,
-		       bytes_raw, bytes_compressed, batch_count, COALESCE(error, '')
+		       bytes_raw, bytes_compressed, batch_count, phase_times, COALESCE(error, '')
 		FROM feather_runs
 		WHERE finished_at IS NOT NULL
 		ORDER BY started_at, rowid`)
@@ -61,11 +61,12 @@ func (s *Store) finishedRuns(ctx context.Context) ([]RunHistory, error) {
 			dryRun              int
 			startedAt           string
 			finishedAt          sql.NullString
+			phaseTimes          string
 		)
 		if err := rows.Scan(&id, &run.ConfigName, &run.ConfigSHA256, &run.Database, &run.Collection,
 			&run.FilterJSON, &trigger, &run.Host, &status, &dryRun, &startedAt, &finishedAt,
 			&run.DocsMatched, &run.DocsScanned, &run.DocsArchived, &run.DocsDeleted,
-			&run.BytesRaw, &run.BytesCompressed, &run.BatchCount, &run.Error); err != nil {
+			&run.BytesRaw, &run.BytesCompressed, &run.BatchCount, &phaseTimes, &run.Error); err != nil {
 			return nil, err
 		}
 		run.ID, _ = uuid.Parse(id)
@@ -76,6 +77,7 @@ func (s *Store) finishedRuns(ctx context.Context) ([]RunHistory, error) {
 			return nil, err
 		}
 		run.FinishedAt = scanTime(finishedAt)
+		run.PhaseTimes = parsePhaseTimes(phaseTimes)
 		out = append(out, RunHistory{Run: run})
 	}
 	if err := rows.Err(); err != nil {
@@ -117,13 +119,13 @@ func (s *Store) ImportRunHistory(ctx context.Context, h RunHistory) (bool, error
 			id, config_name, config_sha256, db_name, collection_name, filter_json,
 			trigger, host, status, dry_run, started_at, finished_at,
 			docs_matched, docs_scanned, docs_archived, docs_deleted,
-			bytes_raw, bytes_compressed, batch_count, error
-		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?, ''))`,
+			bytes_raw, bytes_compressed, batch_count, phase_times, error
+		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?, ''))`,
 		run.ID.String(), run.ConfigName, run.ConfigSHA256, run.Database, run.Collection, run.FilterJSON,
 		string(run.Trigger), run.Host, string(run.Status), boolToInt(run.DryRun),
 		timeText(run.StartedAt), timeTextPtr(run.FinishedAt),
 		run.DocsMatched, run.DocsScanned, run.DocsArchived, run.DocsDeleted,
-		run.BytesRaw, run.BytesCompressed, run.BatchCount, truncate(run.Error, 4000)); err != nil {
+		run.BytesRaw, run.BytesCompressed, run.BatchCount, run.PhaseTimes.text(), truncate(run.Error, 4000)); err != nil {
 		return false, fmt.Errorf("recording run %s: %w", run.ID, err)
 	}
 

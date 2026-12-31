@@ -62,6 +62,8 @@ type Run struct {
 	BytesCompressed int64
 	BatchCount      int
 	Phase           RunPhase
+	PhaseTimes      PhaseTimes `json:",omitempty"`
+	PhaseStartedAt  *time.Time `json:"-"`
 	Error           string
 }
 
@@ -146,6 +148,9 @@ type RunSummary struct {
 	Batches      int
 	Phase        RunPhase
 	Error        string
+
+	PhaseTimes     PhaseTimes
+	PhaseStartedAt *time.Time // when Phase began; nil once the run finishes
 }
 
 // RunPhase is the stage a run is in, or the last stage it reached.

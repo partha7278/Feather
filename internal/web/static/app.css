@@ -1356,6 +1356,84 @@ td > .copies { min-width: 280px; }
 .toolbar .field:not(.check):not(.run-scope) :is(input, select) { height: 100%; min-width: 0; border: 0; box-shadow: none; background-color: transparent; font-weight: 500; }
 .toolbar .field:not(.check):not(.run-scope) input { font-weight: 400; }
 .card > .filters:last-child, .card > form.filters:only-child { padding-bottom: 0; }
+
+/* Two date fields, which app.js replaces with one button and a calendar. */
+.date-range { position: relative; display: flex; flex-wrap: wrap; gap: 8px; }
+.date-button {
+  display: flex; align-items: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit; font-size: 13px; font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .12s var(--ease), box-shadow .12s var(--ease);
+}
+.date-button:hover { border-color: var(--text-faint); }
+.date-button:focus-visible, .date-button[aria-expanded="true"] { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus), 0 0 0 3px var(--ring); }
+.date-button .date-label { font-weight: 400; color: var(--text-faint); }
+.date-button::after {
+  content: "";
+  width: 12px; height: 12px;
+  margin-left: auto;
+  background: var(--text-faint);
+  mask: var(--chevron) center / contain no-repeat;
+  -webkit-mask: var(--chevron) center / contain no-repeat;
+  transform: rotate(90deg);
+}
+.date-popup {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+  display: flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+.date-range > [hidden], .date-foot > [hidden] { display: none !important; }
+.date-popup.end { left: auto; right: 0; }
+.date-popup button { font: inherit; font-size: 13px; color: var(--text); cursor: pointer; }
+.date-popup button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.date-presets { display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; border-right: 1px solid var(--border-soft); }
+.date-presets button { height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-xs); background: none; text-align: left; white-space: nowrap; }
+.date-presets button:hover { background: var(--hover); }
+.date-presets button[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand); font-weight: 500; }
+.date-calendar { padding: 12px; }
+.date-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.date-month { font-size: 13px; font-weight: 600; }
+.date-step { display: grid; place-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; }
+.date-step::before {
+  content: "";
+  width: 14px; height: 14px;
+  background: var(--text-dim);
+  mask: var(--chevron) center / contain no-repeat;
+  -webkit-mask: var(--chevron) center / contain no-repeat;
+}
+.date-step.prev::before { transform: scaleX(-1); }
+.date-step:not(:disabled):hover { background: var(--hover); }
+.date-step:disabled { opacity: .35; cursor: default; }
+.date-days { border-collapse: separate; border-spacing: 0 2px; width: auto; }
+.date-days th { width: 36px; height: 28px; padding: 0; border: 0; background: none; font-size: 12px; font-weight: 500; text-align: center; color: var(--text-faint); }
+.date-days td { width: 36px; padding: 0; border: 0; text-align: center; }
+.date-days button { width: 36px; height: 34px; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; font-variant-numeric: tabular-nums; }
+.date-blank { height: 34px; }
+.date-days button:hover { background: var(--hover); }
+.date-days .today button { font-weight: 600; color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand-line); }
+.date-days .in-range { background: var(--brand-soft); }
+.date-days .range-start { border-radius: var(--radius-xs) 0 0 var(--radius-xs); }
+.date-days .range-end { border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
+.date-days .range-start.range-end { border-radius: var(--radius-xs); }
+.date-days :is(.range-start, .range-end) button { background: var(--primary); color: var(--primary-text); font-weight: 600; box-shadow: none; }
+.date-days button:disabled { background: none; color: var(--text-faint); opacity: .5; cursor: default; }
+.date-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; margin-top: 8px; font-size: 12px; color: var(--text-dim); }
+.date-popup .date-foot .btn { font-size: 12px; }
+
+/* The calendar hangs out of the card, which otherwise clips to its corners. */
+.card.flush:has(> .toolbar .date-range) { overflow: visible; }
+.card.flush:has(> .toolbar .date-range) > .toolbar { border-radius: var(--radius) var(--radius) 0 0; }
+.card.flush:has(> .toolbar .date-range) > :last-child { border-radius: 0 0 var(--radius) var(--radius); }
 .card.flush > .filters:last-child { padding-bottom: 12px; }
 
 .pager {
@@ -1515,7 +1593,11 @@ td > .copies { min-width: 280px; }
   .section-foot { padding: 12px 16px; }
   .grid.stats, .grid.stats.strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat { padding: 12px 14px; }
-  .filters .field { flex: 1 1 100%; }
+  .filters .field, .date-range { flex: 1 1 100%; }
+  .date-button { width: 100%; }
+  .date-popup, .date-popup.end { left: 0; right: 0; flex-direction: column; }
+  .date-presets { flex-flow: row wrap; padding: 8px; border-right: 0; border-bottom: 1px solid var(--border-soft); }
+  .date-days, .date-days button { width: 100%; }
   .kv { grid-template-columns: 1fr; gap: 2px; }
   .kv dd { margin-bottom: 10px; }
   td.wide, th.wide { min-width: 220px; }

@@ -224,6 +224,10 @@
 .run-step-text { display: flex; flex-direction: column; min-width: 0; font-size: 13px; line-height: 20px; }
 .run-step-label { font-weight: 600; }
 .run-step-detail { font-size: 12px; line-height: 16px; color: var(--text-dim); }
+.stage-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 24px; margin: 12px 0 0; }
+.stage-times dt { font-size: 13px; line-height: 20px; color: var(--text-dim); }
+.stage-times dd { margin: 0; font-weight: 600; }
+.stage-times dd .dim { font-weight: 400; }
 .run-step.done, .run-step.active { color: var(--text); }
 .run-step.done .run-step-mark { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
 .run-step.active .run-step-mark { border-color: var(--brand); border-top-color: var(--brand-soft); animation: run-step-spin 0.9s linear infinite; }

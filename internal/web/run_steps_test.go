@@ -1,7 +1,11 @@
 package web
 
 import (
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/unifers/feather/internal/store"
 )
@@ -43,5 +47,35 @@ func TestRunStepsFollowTheRunsPhase(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAFinishedRunShowsItsTimeByStep(t *testing.T) {
+	server := testServer(t)
+	createAdmin(t, server)
+	session := signIn(t, server)
+	started := time.Now().Add(-time.Hour)
+	finished := started.Add(10 * time.Minute)
+	page := func(times store.PhaseTimes) string {
+		t.Helper()
+		run := store.Run{ID: uuid.New(), ConfigName: "orders", Trigger: store.TriggerCron, Status: store.RunSuccess,
+			StartedAt: started, FinishedAt: &finished, BatchCount: 3, PhaseTimes: times}
+		if _, err := server.app.Store.ImportRunHistory(t.Context(), store.RunHistory{Run: run}); err != nil {
+			t.Fatal(err)
+		}
+		return get(t, server, "/runs/"+run.ID.String(), session).Body.String()
+	}
+
+	body := page(store.PhaseTimes{store.PhaseFetching: 150 * time.Second, store.PhaseUploading: 7 * time.Minute})
+	for _, want := range []string{"Time by step", "2m 30s", "25%", "7m 0s", "70%", "over 3 batches"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("run page is missing %q", want)
+		}
+	}
+	if strings.Contains(body, "Deleting from source") {
+		t.Error("a stage the run never reached is listed")
+	}
+	if strings.Contains(page(nil), "Time by step") {
+		t.Error("a run with no recorded times shows an empty section")
 	}
 }

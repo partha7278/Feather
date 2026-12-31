@@ -28,6 +28,12 @@ func TestMonthTokens(t *testing.T) {
 		{jan1, `{{nowMonth-1}}-01`, `2026-12-01`},
 		{jan1, `{{nowMonth-1d}}`, `2026-12-31`},
 		{leap, `{{nowMonth}}-31`, `2028-02-29`},
+		{dec31, `{{nowMonth-1}}-end`, `2026-11-30`},
+		{dec31, `{{nowMonth-1}}-end-1d`, `2026-11-29`},
+		{dec31, `{{nowMonth-1}}-end-30d`, `2026-10-31`},
+		{jan1, `{{nowMonth-1}}-end-1d`, `2026-12-30`},
+		{time.Date(2027, 3, 31, 0, 0, 0, 0, time.UTC), `{{nowMonth-1}}-end-1d`, `2027-02-27`},
+		{leap, `{{nowMonth}}-end-1d`, `2028-02-28`},
 	} {
 		// A string field keeps the plain date.
 		got, err := ResolveTimeTokens(json.RawMessage(`{"day":"`+tc.in+`"}`), tc.now)
@@ -57,6 +63,22 @@ func TestMonthTokensBecomeTimestamps(t *testing.T) {
 	}
 }
 
+func TestMonthEndTokensBecomeTimestamps(t *testing.T) {
+	now := time.Date(2026, 12, 31, 15, 30, 0, 0, time.UTC)
+
+	got, err := ResolveTimeTokens(json.RawMessage(`{"a":{"$date":"{{nowMonth-1}}-end-1d"},"b":{"$date":"{{nowMonth-1}}-end-1dT06:00:00Z"}}`), now)
+	want := `{"a":{"$date":"2026-11-29T00:00:00.000Z"},"b":{"$date":"2026-11-29T06:00:00Z"}}`
+	if err != nil || string(got) != want {
+		t.Errorf("got %s, %v\nwant %s", got, err, want)
+	}
+
+	sql, err := ResolveSQLTimeTokens(`(at < {{nowMonth-1}}-end-1d)`, now)
+	want = `(at < TIMESTAMPTZ '2026-11-29T00:00:00.000Z')`
+	if err != nil || sql != want {
+		t.Errorf("got %s, %v\nwant %s", sql, err, want)
+	}
+}
+
 func TestBadMonthTokensAreRefused(t *testing.T) {
 	now := time.Date(2026, 12, 30, 15, 30, 0, 0, time.UTC)
 	for _, token := range []string{
@@ -66,6 +88,11 @@ func TestBadMonthTokensAreRefused(t *testing.T) {
 		`{{nowMonth}}-311`,
 		`{{nowMonth-1d}}-01`,
 		`{{nowMonth-1y}}-01`,
+		`{{nowMonth-1d}}-end`,
+		`{{nowMonth-1}}-end-1`,
+		`{{nowMonth-1}}-end-1m`,
+		`{{nowMonth-1}}-end+1d`,
+		`{{nowMonth-1-1d}}`,
 		`{{nowMonth-99999}}-01`,
 		`{{nowMonht}}-01`,
 	} {

@@ -5,7 +5,7 @@
 <div class="page-head">
   <div>
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href="/runs">Runs</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">{{$run.ConfigName}}</span>
+      <a href="/runs">Runs</a><span class="sep" aria-hidden="true">/</span><a href="/runs{{queryString "config" $run.ConfigName}}">{{$run.ConfigName}}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">{{datetime $run.StartedAt}}</span>
     </nav>
     <h1>{{$run.ConfigName}} {{if eq (print $run.Status) "dry_run"}}<span class="status muted">Dry run</span>{{else}}<span class="status {{statusTone $run.Status}}">{{statusLabel $run.Status}}</span>{{end}}</h1>
     <dl class="run-meta">
@@ -38,13 +38,14 @@
     {{if gt $run.DocsMatched 0}}<span class="progress-pct" aria-hidden="true">{{$run.Progress}}%</span>{{end}}
   </div>
   {{with .Data.Steps}}
-  <ol class="run-steps" aria-label="Stages of the current batch">
+  <ol class="run-steps" aria-label="Stages of the current batch, with the time spent in each over the whole run">
     {{range .}}
     <li class="run-step {{.State}}"{{if eq .State "active"}} aria-current="step"{{end}}>
       <span class="run-step-mark" aria-hidden="true">{{if eq .State "done"}}{{template "icon-check"}}{{end}}</span>
       <span class="run-step-text">
         <span class="run-step-label">{{.Label}}</span>
         {{if .Detail}}<span class="run-step-detail tabular">{{.Detail}}</span>{{end}}
+        {{if .Took}}<span class="run-step-detail tabular"><span class="visually-hidden">Time spent: </span>{{.Took}}</span>{{end}}
       </span>
       <span class="visually-hidden">({{if eq .State "done"}}done{{else if eq .State "active"}}in progress{{else}}not started{{end}})</span>
     </li>
@@ -56,7 +57,7 @@
          aria-label="Archiving progress">
       <div class="progress-bar" style="width:{{$run.Progress}}%"></div>
     </div>
-    <p class="hint"><strong class="tabular">{{number $run.DocsArchived}}</strong> of about <span class="tabular">{{number $run.DocsMatched}}</span> matching documents archived · this page refreshes every few seconds.</p>
+    <p class="hint"><strong class="tabular">{{number $run.DocsArchived}}</strong> of about <span class="tabular">{{number $run.DocsMatched}}</span> matching documents archived{{with .Data.Estimate}} · <strong class="run-estimate">{{.}}</strong>{{end}} · this page refreshes every few seconds.</p>
   {{else}}
     <p class="hint">Counting matching documents · this page refreshes every few seconds.</p>
   {{end}}
@@ -99,6 +100,17 @@
 <section class="card run-flow-card" aria-label="What this run did">
 {{template "run-flow" .Data.Flow}}
 </section>
+{{with .Data.Stages}}
+<section class="card" aria-labelledby="stages-title">
+  <h2 id="stages-title">Time by step</h2>
+  {{if gt $run.Batches 1}}<p class="hint">Added up over {{$run.Batches}} batches.</p>{{end}}
+  <dl class="stage-times">
+    {{range .}}
+    <div><dt>{{.Label}}</dt><dd class="tabular">{{duration .Took}} <span class="dim">· {{if .Share}}{{.Share}}%{{else}}under 1%{{end}}</span></dd></div>
+    {{end}}
+  </dl>
+</section>
+{{end}}
 {{end}}
 
 <section class="card flush run-files" aria-labelledby="files-title">

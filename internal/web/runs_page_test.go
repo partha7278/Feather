@@ -62,6 +62,148 @@ func TestRunsPageIsPagedAndFiltersByStatus(t *testing.T) {
 	}
 }
 
+// recordRunAt records a finished run that started at a given time. StartRun
+// always stamps the present, so this goes through the history import.
+func recordRunAt(t *testing.T, server *Server, config string, at time.Time) {
+	t.Helper()
+	finished := at.Add(time.Minute)
+	run := store.Run{ID: uuid.New(), ConfigName: config, Trigger: store.TriggerCron,
+		Status: store.RunSuccess, StartedAt: at, FinishedAt: &finished}
+	if _, err := server.app.Store.ImportRunHistory(context.Background(), store.RunHistory{Run: run}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Dates are whole local days, both ends included, and either may be left out.
+func TestRunsPageFiltersByConfigAndDateRange(t *testing.T) {
+	server := testServer(t)
+	createAdmin(t, server)
+	session := signIn(t, server)
+
+	start := func(config string, at time.Time) { t.Helper(); recordRunAt(t, server, config, at) }
+	start("orders", time.Date(2026, 5, 1, 23, 59, 59, 0, time.Local))
+	start("orders", time.Date(2026, 5, 2, 0, 0, 0, 0, time.Local))
+	start("orders", time.Date(2026, 5, 3, 23, 59, 59, 0, time.Local))
+	start("orders", time.Date(2026, 5, 4, 0, 0, 0, 0, time.Local))
+	start("events", time.Date(2026, 5, 2, 12, 0, 0, 0, time.Local))
+
+	for query, want := range map[string]int{
+		"config=orders":                               4,
+		"config=orders&from=&to=":                     4,
+		"config=orders&from=2026-05-02&to=2026-05-03": 2,
+		"config=orders&from=2026-05-02":               3,
+		"config=orders&to=2026-05-01":                 1,
+		"from=2026-05-02&to=2026-05-02":               2,
+		"config=orders&from=nonsense":                 4,
+		"from=2027-01-01":                             0,
+	} {
+		response := get(t, server, "/runs?"+query, session)
+		body := response.Body.String()
+		if rows := strings.Count(body, ", run started "); response.Code != http.StatusOK || rows != want {
+			t.Errorf("%s: status %d, %d rows, want %d", query, response.Code, rows, want)
+		}
+		if want == 0 && (!strings.Contains(body, "No runs match these filters") || !strings.Contains(body, `value="2027-01-01"`)) {
+			t.Errorf("%s: the empty page lost its filters", query)
+		}
+	}
+}
+
+func TestRunsPagerKeepsTheDateRange(t *testing.T) {
+	server := testServer(t)
+	createAdmin(t, server)
+	session := signIn(t, server)
+	for i := range runsPageSize + 1 {
+		recordRunAt(t, server, "orders", time.Date(2026, 5, 2, 1, i, 0, 0, time.Local))
+	}
+	body := get(t, server, "/runs?config=orders&from=2026-05-02&to=2026-05-02", session).Body.String()
+	if !strings.Contains(body, "config=orders&amp;from=2026-05-02&amp;page=2&amp;to=2026-05-02") {
+		t.Error("the next page link drops the filters")
+	}
+}
+
+func TestConfigPagesLinkToTheirRuns(t *testing.T) {
+	server := testServer(t)
+	createAdmin(t, server)
+	session := signIn(t, server)
+	_, _, jobID := seedData(t, server)
+	runs, err := server.app.Store.RecentRuns(context.Background(), "orders-archive", 1)
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("%d runs, %v", len(runs), err)
+	}
+	for path, key := range map[string]string{"/configs": jobID, "/configs/" + jobID: jobID,
+		"/runs/" + runs[0].RunID.String(): "orders-archive"} {
+		if !strings.Contains(get(t, server, path, session).Body.String(), `href="/runs?config=`+key+`"`) {
+			t.Errorf("%s does not link to the config's runs", path)
+		}
+	}
+}
+
+func TestRenamingAConfigKeepsItsRuns(t *testing.T) {
+	server := testServer(t)
+	createAdmin(t, server)
+	session := signIn(t, server)
+	_, _, jobID := seedData(t, server)
+	recordRunAt(t, server, "other", time.Date(2026, 5, 2, 0, 0, 0, 0, time.Local))
+	ctx := context.Background()
+
+	rename := func(name string) string {
+		t.Helper()
+		form := validConfigForm()
+		form.Set("name", name)
+		return post(t, server, "/configs/"+jobID, form, session).Body.String()
+	}
+
+	// Not while it runs: the run's claim is on the old name.
+	lock, ok, err := server.app.Store.TryLockJob(ctx, "orders-archive")
+	if err != nil || !ok {
+		t.Fatalf("locked %v, %v", ok, err)
+	}
+	body := rename("orders-v2")
+	if !strings.Contains(body, "cannot be renamed yet") {
+		t.Error("a rename during a run was not refused")
+	}
+	if runs, _ := server.app.Store.RecentRuns(ctx, "orders-archive", 5); len(runs) != 1 {
+		t.Errorf("the refused rename moved the history: %d runs left", len(runs))
+	}
+	lock.Release(ctx)
+
+	// The same link, made from the config's ID, shows the same run either side.
+	link := "/runs?config=" + jobID
+	before := get(t, server, link, session).Body.String()
+	rename("orders-v2")
+	after := get(t, server, link, session).Body.String()
+	if !strings.Contains(before, `aria-label="orders-archive, run started`) {
+		t.Error("the config's ID does not find its runs before the rename")
+	}
+	if !strings.Contains(after, `aria-label="orders-v2, run started`) ||
+		!strings.Contains(after, `<option value="`+jobID+`" selected>orders-v2`) {
+		t.Error("the config's ID does not find its runs after the rename")
+	}
+	for path, want := range map[string]int{"/runs?config=orders-v2": 1, "/runs?config=orders-archive": 0, "/runs?config=other": 1} {
+		if rows := strings.Count(get(t, server, path, session).Body.String(), ", run started "); rows != want {
+			t.Errorf("%s: %d rows, want %d", path, rows, want)
+		}
+	}
+	files, _, err := server.app.Store.Artifacts(ctx, store.ArtifactQuery{ConfigName: "orders-v2"})
+	if err != nil || len(files) != 1 {
+		t.Errorf("%d archives under the new name, %v", len(files), err)
+	}
+	if _, found, err := server.app.Store.LastSuccessAt(ctx, "orders-v2"); err != nil || !found {
+		t.Errorf("the schedule lost its last run: %v, %v", found, err)
+	}
+
+	// A name already taken changes nothing.
+	form := validConfigForm()
+	form.Set("name", "taken")
+	post(t, server, "/configs", form, session)
+	if body := rename("taken"); !strings.Contains(body, "already exists") {
+		t.Error("renaming onto another config was not refused")
+	}
+	if runs, _ := server.app.Store.RecentRuns(ctx, "orders-v2", 5); len(runs) != 1 {
+		t.Errorf("the refused rename moved the history: %d runs left", len(runs))
+	}
+}
+
 // An id alone says nothing once the account it named is gone.
 func TestRemovingAnAccountRecordsItsName(t *testing.T) {
 	server := testServer(t)

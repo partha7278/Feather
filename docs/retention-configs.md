@@ -16,6 +16,8 @@ and `$date` all work as written. The one addition is relative-time tokens:
 | `{{now+1d}}` | tomorrow |
 | `{{nowMonth-1}}-01` | the 1st of last month; any day can follow the token |
 | `{{nowMonth}}-31` | the last day of this month |
+| `{{nowMonth-1}}-end` | the last day of last month, whatever its length |
+| `{{nowMonth-1}}-end-1d` | the day before the last day of last month |
 | `{{nowMonth-1d}}` | yesterday's date |
 
 They resolve on every run, which is what makes "older than 90 days" keep

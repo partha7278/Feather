@@ -169,12 +169,47 @@ var runStatuses = []store.RunStatus{
 	store.RunRunning, store.RunSuccess, store.RunPartial, store.RunFailed, store.RunDryRun, store.RunSkipped,
 }
 
+// dateParam reads a date input's value as the start of that day, in the zone
+// the pages show times in. Anything that is not a date is no filter at all.
+func dateParam(r *http.Request, name string) (time.Time, string) {
+	raw := r.URL.Query().Get(name)
+	day, err := time.ParseInLocation(time.DateOnly, raw, time.Local)
+	if err != nil {
+		return time.Time{}, ""
+	}
+	return day, raw
+}
+
 func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
-	query := store.RunQuery{ConfigName: r.URL.Query().Get("config"), Limit: runsPageSize}
+	jobs, err := s.app.Store.ListJobs(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+
+	// The filter is a config's ID, so a link to its runs outlives a rename. A
+	// name works too: runs outlive their config, and one that is gone has
+	// nothing else to be found by.
+	configKey := r.URL.Query().Get("config")
+	query := store.RunQuery{ConfigName: configKey, Limit: runsPageSize}
+	knownJob := false
+	for _, job := range jobs {
+		if job.ID == configKey || job.Config.Name == configKey {
+			configKey, query.ConfigName, knownJob = job.ID, job.Config.Name, true
+			break
+		}
+	}
 	for _, status := range runStatuses {
 		if string(status) == r.URL.Query().Get("status") {
 			query.Status = status
 		}
+	}
+	from, fromText := dateParam(r, "from")
+	to, toText := dateParam(r, "to")
+	query.From = from
+	if toText != "" {
+		// The last day is included, so the bound is the start of the next one.
+		query.Before = to.AddDate(0, 0, 1)
 	}
 	page := 1
 	if parsed, err := strconv.Atoi(r.URL.Query().Get("page")); err == nil && parsed > 0 && parsed < math.MaxInt32 {
@@ -194,18 +229,6 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	jobs, err := s.app.Store.ListJobs(r.Context())
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-
-	// Runs outlive their config, so the filter may name one that is gone.
-	knownJob := false
-	for _, job := range jobs {
-		knownJob = knownJob || job.Config.Name == query.ConfigName
-	}
-
 	s.render(w, r, "runs", pageData{
 		Title: "Runs",
 		Nav:   "runs",
@@ -213,9 +236,14 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 			"Runs":       runs,
 			"Jobs":       jobs,
 			"ConfigName": query.ConfigName,
+			"ConfigKey":  configKey,
 			"KnownJob":   knownJob,
 			"Status":     string(query.Status),
 			"Statuses":   runStatuses,
+			"From":       fromText,
+			"To":         toText,
+			"Today":      time.Now().Format(time.DateOnly),
+			"Filtered":   query.Status != "" || fromText != "" || toText != "",
 			"Total":      total,
 			"Page":       page,
 			"Pages":      pages,
@@ -252,16 +280,20 @@ func (s *Server) handleRunDetail(w http.ResponseWriter, r *http.Request) {
 	// and a page left open on one should not keep waking the database.
 	refresh := 0
 	var steps []runStep
+	estimate := ""
 	if run.FinishedAt == nil {
 		refresh = 5
 		// The config's current deletion setting, which is what the run was
 		// started with unless someone changed it mid-run. A config deleted since
 		// simply shows no delete step.
 		deletes := false
+		var limits config.Limits
 		if record, err := s.app.Store.JobByName(r.Context(), run.ConfigName); err == nil {
 			deletes = record.Config.Retention.DeleteAfterArchive
+			limits = record.Config.Limits
 		}
 		steps = runSteps(run, deletes)
+		estimate = s.runEstimate(r.Context(), run, limits)
 	}
 
 	s.render(w, r, "run_detail", pageData{
@@ -275,6 +307,8 @@ func (s *Server) handleRunDetail(w http.ResponseWriter, r *http.Request) {
 			"Files":     files,
 			"Flow":      newRunFlow(run, artifacts, files),
 			"Steps":     steps,
+			"Estimate":  estimate,
+			"Stages":    stageTimes(run),
 		},
 	})
 }

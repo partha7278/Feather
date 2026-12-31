@@ -128,6 +128,15 @@ func TestARunRecordsTheLastStageItReached(t *testing.T) {
 			if row.Phase != tc.want {
 				t.Errorf("phase = %q, want %q", row.Phase, tc.want)
 			}
+			// Every stage it went through is timed, and only those.
+			for phase, want := range map[store.RunPhase]bool{
+				store.PhaseCounting: true, store.PhaseFetching: true,
+				store.PhaseUploading: !tc.dryRun, store.PhaseDeleting: tc.deletes && !tc.dryRun,
+			} {
+				if _, got := row.PhaseTimes[phase]; got != want {
+					t.Errorf("%s timed = %v, want %v", phase, got, want)
+				}
+			}
 		})
 	}
 }
